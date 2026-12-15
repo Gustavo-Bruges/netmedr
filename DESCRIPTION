@@ -1,0 +1,25 @@
+Package: netmedr
+Type: Package
+Title: Fast and Reproducible Network Medicine Screening
+Version: 0.2.0
+Authors@R: person("Gustavo", "Bruges", email = "maintainer@example.org",
+                  role = c("aut", "cre"))
+Description: Quantifies the network localization of a gene set and the
+    proximity and separation between gene sets on a biological network, with
+    statistical significance assessed against degree-preserving null models.
+    All pairwise distances are computed once in compiled code and reused across
+    null-model iterations, which makes large-scale drug-disease screening
+    feasible on a desktop computer. Results are reproducible from a single seed
+    regardless of the number of threads, p-values carry the usual plus-one
+    correction, and screening output is adjusted for multiple comparisons.
+    Methods follow Guney et al. (2016) <doi:10.1038/ncomms10331> and
+    Menche et al. (2015) <doi:10.1126/science.1257601>.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.0)
+Imports: Rcpp, igraph, stats, utils
+LinkingTo: Rcpp
+Suggests: testthat (>= 3.0.0)
+Config/testthat/edition: 3
+NeedsCompilation: yes
+Config/roxygen2/version: 8.1.2

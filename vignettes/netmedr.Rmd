@@ -1,0 +1,307 @@
+---
+title: "Cribado de medicina de redes con netmedr"
+output: markdown::html_format
+vignette: >
+  %\VignetteIndexEntry{Cribado de medicina de redes con netmedr}
+  %\VignetteEngine{knitr::knitr}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(netmedr.threads = 2)
+```
+
+La medicina de redes pregunta si un conjunto de nodos esta mas cerca de otro de
+lo que cabria esperar por azar. Las dianas de un farmaco frente a los genes de
+una enfermedad, por ejemplo. `netmedr` calcula esa distancia y la contrasta
+contra un modelo nulo que conserva el grado de los nodos.
+
+El paquete esta pensado para cribar: no una pareja de conjuntos, sino cientos.
+
+## El flujo de trabajo
+
+Las distancias entre todos los pares de nodos se calculan **una sola vez** y se
+reutilizan en todas las parejas y en todas las iteraciones del nulo. Ese es el
+motivo de que el cribado sea viable: sobre un interactoma de 18.642 nodos, las
+distancias tardan 1,9 segundos y a partir de ahi cada enfermedad cuesta
+milisegundos.
+
+```{r carga}
+library(netmedr)
+nm_has_openmp()
+```
+
+## Una red de ejemplo
+
+Para que el ejemplo se entienda, usamos una red con estructura conocida: diez
+modulos de sesenta nodos, densos por dentro y unidos entre si por unas pocas
+aristas.
+
+```{r red}
+set.seed(42)
+g <- igraph::sample_islands(islands.n = 10, islands.size = 60,
+                            islands.pin = 0.08, n.inter = 2)
+igraph::V(g)$name <- paste0("n", seq_len(igraph::vcount(g)))
+g <- nm_largest_component(g)
+
+cat(igraph::vcount(g), "nodos,", igraph::ecount(g), "aristas, diametro",
+    igraph::diameter(g), "\n")
+```
+
+`nm_largest_component()` se queda con la componente conexa mayor. Conviene
+hacerlo: los nodos aislados dan distancias infinitas que luego hay que tratar
+como casos especiales.
+
+Las distancias se calculan una vez:
+
+```{r distancias}
+d <- nm_distances(g)
+d
+```
+
+El objeto guarda la matriz en C++ como `float`, la mitad de memoria que un
+`double`. Sobre el interactoma de 18.642 nodos ocupa 1,3 GB.
+
+Definimos las dianas de un farmaco imaginario y tres conjuntos de genes:
+
+```{r conjuntos}
+vivos <- igraph::V(g)$name
+modulo <- function(k) vivos[vivos %in% paste0("n", (k - 1) * 60 + 1:60)]
+
+dianas     <- modulo(1)[1:10]
+mismo_mod  <- modulo(1)[21:32]
+otro_mod   <- modulo(7)[21:32]
+```
+
+## Proximidad
+
+La AMSPL es la distancia media de cada diana a la mas cercana de las fuentes.
+Es un numero descriptivo, sin contraste:
+
+```{r amspl}
+a_cerca <- nm_amspl(d, dianas, mismo_mod)
+a_lejos <- nm_amspl(d, dianas, otro_mod)
+c(mismo_modulo = a_cerca, otro_modulo = a_lejos)
+```
+
+Ese `r round(a_cerca, 2)` frente a `r round(a_lejos, 2)` ya sugiere la
+respuesta, pero no dice si la diferencia es esperable. `nm_proximity()` la contrasta contra conjuntos aleatorios del
+mismo grado:
+
+```{r proximidad}
+pr <- nm_proximity(g, d, dianas, mismo_mod, n_iter = 500, seed = 1)
+pr
+```
+
+Observado `r round(pr$observed, 2)` frente a un nulo de `r round(pr$mu, 2)`:
+la z es negativa y el valor p, el minimo que permiten 500 iteraciones. El mismo contraste con el modulo lejano da
+lo contrario:
+
+```{r proximidad-lejos}
+pl <- nm_proximity(g, d, dianas, otro_mod, n_iter = 500, seed = 1)
+pl
+```
+
+La z es **positiva**, es decir mas lejos de lo esperado, y el valor p de una
+cola queda cerca de 1. La prueba es unilateral por la izquierda, porque la hipotesis que
+interesa es la cercania.
+
+## Cribar muchas parejas
+
+`nm_screening()` recorre todas las combinaciones de dos listas con nombre,
+paraleliza el nulo y corrige por comparaciones multiples:
+
+```{r cribado}
+res <- nm_screening(
+  g, d,
+  targets = list(farmaco = dianas),
+  sources = list(mismo_modulo = mismo_mod,
+                 otro_modulo  = otro_mod,
+                 mezcla       = c(modulo(1)[41:46], modulo(5)[41:46])),
+  n_iter = 500, seed = 1)
+
+res[, c("source", "n_source", "n_overlap", "observed", "mu", "z",
+        "p_value", "p_adjusted")]
+```
+
+Las filas salen ordenadas por z, de la mas proxima a la mas lejana. El ajuste
+por defecto es Benjamini-Hochberg; se cambia con `p_adjust`.
+
+La columna `n_overlap` cuenta los nodos que comparten los dos conjuntos. No es
+decorativa: al final de esta vignette se ve por que.
+
+## Separacion y agrupamiento
+
+`nm_separation()` mide si dos modulos ocupan la misma region de la red
+(Menche et al., 2015). Un valor positivo indica que estan separados:
+
+```{r separacion}
+nm_separation(g, d, mismo_mod, otro_mod, n_iter = 500, seed = 1)
+```
+
+Aqui conviene mirar el valor p de dos colas, porque la hipotesis es que los
+modulos difieren del azar en cualquiera de los dos sentidos.
+
+`nm_lcc_significance()` responde a otra pregunta: si un conjunto de nodos se
+agrupa en la red en lugar de estar disperso.
+
+```{r lcc}
+nm_lcc_significance(g, c(dianas, mismo_mod), n_iter = 500, seed = 1)
+```
+
+## Modelos nulos
+
+El modelo nulo decide contra que se compara. Hay cuatro:
+
+```{r nulos}
+for (m in c("degree_binning", "degree_match", "uniform")) {
+  r <- nm_proximity(g, d, dianas, mismo_mod, null_model = m,
+                    n_iter = 500, seed = 1)
+  cat(sprintf("%-16s z = %7.3f\n", m, r$z))
+}
+```
+
+- `degree_binning`, el valor por defecto, agrupa los nodos en bloques de grado
+  parecido. Es el unico practico en redes grandes, donde los grados altos son
+  unicos.
+- `degree_match` exige grado identico. Es el mas estricto y el que mejor
+  reproduce los valores publicados del caso de vitamina D.
+- `strength_binning` usa la suma de pesos en lugar del grado, para redes
+  ponderadas.
+- `uniform` no controla el grado. Sirve de contraste: si el resultado solo
+  aparece con `uniform`, lo que se esta midiendo es centralidad.
+
+Con `nm_null_custom()` se puede dar la lista de candidatos a mano, por ejemplo
+para restringir el muestreo a genes expresados en un tejido.
+
+## Reproducibilidad
+
+Una semilla fija da el mismo resultado **con independencia del numero de
+hilos**. Cada iteracion deriva su propia semilla, de modo que el reparto entre
+nucleos no altera nada:
+
+```{r hilos}
+z1 <- nm_proximity(g, d, dianas, mismo_mod, n_iter = 500, seed = 7,
+                   threads = 1)$z
+z4 <- nm_proximity(g, d, dianas, mismo_mod, n_iter = 500, seed = 7,
+                   threads = 4)$z
+identical(z1, z4)
+```
+
+En el cribado la semilla de cada pareja se deriva de la global, asi que anadir
+o quitar enfermedades de la lista no cambia el resultado de las demas.
+
+Los valores p llevan la correccion `+1`: con 500 iteraciones el minimo es
+1/501, nunca 0. Un cero exacto afirmaria que el resultado es imposible por
+azar, que no es lo que muestran 500 muestras.
+
+## Las cinco metricas
+
+La distancia no tiene por que ser el camino minimo. `metric` admite cinco:
+
+```{r metricas}
+for (m in c("shortest_path", "random_walk", "communicability_normalized")) {
+  dm <- nm_distances(g, metric = m)
+  r <- nm_proximity(g, dm, dianas, mismo_mod, n_iter = 500, seed = 1)
+  cat(sprintf("%-28s z = %7.3f\n", m, r$z))
+}
+```
+
+Las de difusion tienen en cuenta todos los caminos, no solo el mas corto. Su
+coste sobre el interactoma de 18.642 nodos:
+
+| Metrica | Tiempo | Iteraciones o terminos |
+|---|---|---|
+| `shortest_path` | 1,90 s | --- |
+| `random_walk` | 45,5 s | 58 iteraciones |
+| `biased_random_walk` | 48,1 s | 58 iteraciones |
+| `communicability` | 1,22 s | 1 autovalor de 8 |
+| `communicability_normalized` | 16,1 s | 12 terminos |
+
+El paseo aleatorio se resuelve por iteracion de punto fijo y la comunicabilidad
+por desarrollo espectral, en lugar de invertir y exponenciar una matriz densa,
+que para esa red exigiria 2,6 GB.
+
+En las metricas de difusion el peso de una arista es una **afinidad**: a mayor
+peso, mas cerca. En `shortest_path` es lo contrario, una distancia. El paquete
+avisa si se pasan pesos a una metrica de difusion.
+
+## Dos cosas que conviene vigilar
+
+Las dos salieron de validar el paquete contra el caso de vitamina D del
+articulo de NetMedPy. El informe completo esta en
+`system.file("validation", "RESULTS.md", package = "netmedr")`.
+
+### El solapamiento de los conjuntos infla la senal
+
+La AMSPL incluye los pares de un nodo consigo mismo, que aportan distancia 0.
+Si una diana figura tambien en la lista de genes de la enfermedad, baja la
+media sin que eso diga nada sobre la red.
+
+En el caso de vitamina D, once de las quince dianas estan anotadas tambien como
+genes de inflamacion. Al excluir esos pares con `exclude_self = TRUE`:
+
+| Enfermedad | Dianas solapadas | z | z sin los ceros |
+|---|---|---|---|
+| Inflammation | 11 | -8,50 | -0,96 |
+| CAD | 8 | -6,07 | -0,49 |
+| Asthma | 9 | -5,21 | -0,16 |
+| Vitamin D Def | 4 | -5,74 | -2,99 |
+| Factor IX Def | 0 | -0,06 | -0,06 |
+
+De las trece enfermedades, solo el deficit de vitamina D sigue siendo
+significativo. El valor por defecto `exclude_self = FALSE` reproduce la
+definicion de Guney et al. (2016), asi que no es un error de calculo, sino una
+propiedad de la medida: una diana ya anotada como gen de la enfermedad confirma
+la anotacion de partida, no que el farmaco actue cerca del modulo. Por eso
+`netmedr` avisa cuando los conjuntos se solapan e informa de `n_overlap`.
+
+### La comunicabilidad cruda degenera en redes grandes
+
+`exp(A)` pondera cada autovalor por `exp(lambda_k)`. En el interactoma los dos
+mayores son 131,3 y 92,7, de modo que el segundo pesa `exp(92,7 - 131,3)`, es
+decir 1,7e-17 frente al primero: por debajo de la precision de un `double`.
+
+La matriz resulta entonces de rango 1 y la medida deja de depender de los
+caminos entre cada par; pasa a ser un producto de centralidades de autovector.
+Sobre la z, la comunicabilidad cruda correlaciona 0,09 con el camino minimo,
+frente a 0,86-0,98 de las otras tres, y da z positiva para las trece
+enfermedades.
+
+Conviene matizarlo: sobre la AMSPL cruda, que es lo que grafica la figura 1D
+del articulo, la comunicabilidad si acompana a las demas (0,75-0,81). La
+degeneracion no rompe el orden de las puntuaciones, sino el contraste
+estadistico. `netmedr` avisa cuando la detecta y ofrece
+`communicability_normalized`, cuyo radio espectral es 1.
+
+## Guardar la matriz
+
+Calcular las distancias de una red grande cuesta minutos de CPU. Se pueden
+guardar en disco y recuperarlas en otra sesion:
+
+```{r guardar}
+ruta <- tempfile()
+nm_write_distances(d, ruta)
+d2 <- nm_read_distances(ruta)
+identical(nm_amspl(d, dianas, mismo_mod), nm_amspl(d2, dianas, mismo_mod))
+```
+
+```{r limpiar, include = FALSE}
+unlink(c(ruta, paste0(ruta, ".meta")))
+```
+
+Tambien se puede partir de una matriz calculada fuera, con
+`nm_distances_from_matrix()`, siempre que tenga nombres de fila y columna
+iguales y en el mismo orden.
+
+## Referencias
+
+Guney E, Menche J, Vidal M, Barabasi AL (2016). Network-based in silico drug
+efficacy screening. *Nature Communications* 7:10331.
+
+Menche J, Sharma A, Kitsak M, et al. (2015). Uncovering disease-disease
+relationships through the incomplete interactome. *Science* 347(6224):1257601.
+
+Aldana R, et al. (2025). NetMedPy: a Python package for large-scale network
+medicine screening. *Bioinformatics* 41(9):btaf338.

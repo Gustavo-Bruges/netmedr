@@ -11,6 +11,11 @@
   `nm_screening()` informa del solapamiento en la columna `n_overlap`.
 * El primer argumento de metrica de `nm_distances()` pasa a ser `metric`;
   `weighted` queda en tercer lugar.
+* Nueva vignette, `vignette("netmedr")`, con el flujo completo sobre una red de
+  ejemplo y los dos resultados de la validacion que conviene tener presentes al
+  interpretar: el solapamiento de los conjuntos y la degeneracion de la
+  comunicabilidad cruda. Se construye con `knitr` y el paquete `markdown`, sin
+  necesidad de pandoc ni de LaTeX.
 
 # netmedr 0.1.0
 

@@ -2,7 +2,7 @@
 % Please edit documentation in R/distances.R
 \name{nm_distances}
 \alias{nm_distances}
-\title{Matriz de distancias entre todos los pares de nodos}
+\title{All-pairs distance matrix}
 \usage{
 nm_distances(
   graph,
@@ -19,83 +19,81 @@ nm_distances(
 )
 }
 \arguments{
-\item{graph}{Un grafo de igraph.}
+\item{graph}{An igraph graph.}
 
-\item{metric}{Metrica de distancia; vea la seccion Metricas.}
+\item{metric}{Distance metric; see the Metrics section.}
 
-\item{weighted}{Si es `TRUE`, usa el atributo de arista `weight`. En
-`shortest_path` el peso es una distancia, de modo que un valor menor
-significa mayor cercania; en las metricas de difusion es una afinidad, de
-modo que significa lo contrario. Compruebe cual de las dos cosas miden sus
-pesos antes de activarlo.}
+\item{weighted}{If `TRUE`, uses the `weight` edge attribute. In
+`shortest_path` the weight is a distance, so a smaller value means closer;
+in the diffusion metrics it is an affinity, so it means the opposite.
+Check which of the two your weights measure before turning this on.}
 
-\item{restart}{Probabilidad de reinicio del paseo aleatorio, entre 0 y 1.}
+\item{restart}{Restart probability of the random walk, between 0 and 1.}
 
-\item{tol}{Tolerancia de parada de los metodos iterativos.}
+\item{tol}{Stopping tolerance of the iterative methods.}
 
-\item{max_iter}{Iteraciones maximas del paseo aleatorio.}
+\item{max_iter}{Maximum iterations of the random walk.}
 
-\item{max_terms}{Terminos maximos de la serie de la comunicabilidad
-normalizada.}
+\item{max_terms}{Maximum terms of the normalized communicability series.}
 
-\item{n_eigen}{Autovalores que se calculan para el desarrollo espectral de
-la comunicabilidad, cuando la red pasa de `dense_max` nodos.}
+\item{n_eigen}{Eigenvalues computed for the spectral expansion of
+communicability, when the network is larger than `dense_max` nodes.}
 
-\item{dense_max}{Hasta este numero de nodos la comunicabilidad se obtiene
-diagonalizando la matriz entera, lo que la hace exacta tambien cuando los
-autovalores estan juntos. Por encima se calculan solo los `n_eigen`
-mayores.}
+\item{dense_max}{Up to this number of nodes, communicability is obtained by
+diagonalising the whole matrix, which keeps it exact even when the
+eigenvalues lie close together. Above it, only the `n_eigen` largest ones
+are computed.}
 
-\item{threads}{Numero de hilos. Vea [nm_threads()].}
+\item{threads}{Number of threads. See [nm_threads()].}
 }
 \value{
-Un objeto de clase `nm_dist`.
+An object of class `nm_dist`.
 }
 \description{
-Calcula de una vez las distancias entre todos los pares de nodos y las
-guarda en memoria como `float` de 4 bytes. Las funciones de proximidad,
-separacion y cribado la reutilizan en cada iteracion del modelo nulo, que es
-lo que hace viable el cribado a gran escala.
+Computes the distances between every pair of nodes in one pass and holds them
+in memory as 4-byte `float`s. The proximity, separation and screening
+functions reuse that matrix in every null-model iteration, which is what
+makes large-scale screening feasible.
 }
 \details{
-El objeto que devuelve es un puntero a memoria de C++: **no sobrevive al
-cierre de la sesion de R ni a `save()`**. Para conservarlo entre sesiones use
-[nm_write_distances()] y [nm_read_distances()].
+The object returned is a pointer into C++ memory: **it does not survive the
+end of the R session, nor `save()`**. To keep it across sessions use
+[nm_write_distances()] and [nm_read_distances()].
 
-La memoria que ocupa es `4 * n^2` bytes: unos 1,4 GB para 18.600 nodos.
+Memory use is `4 * n^2` bytes: about 1.4 GB for 18,600 nodes.
 }
-\section{Metricas}{
+\section{Metrics}{
 
 \describe{
-  \item{`shortest_path`}{Numero de saltos, o suma de pesos si
-    `weighted = TRUE`. Es la metrica clasica de la medicina de redes.}
-  \item{`random_walk`}{Paseo aleatorio con reinicio: la fila de cada nodo es
-    la masa de probabilidad que recibe el resto cuando el paseo reinicia
-    siempre en el. Recoge que haya muchos caminos, no solo el mas corto.}
-  \item{`biased_random_walk`}{Como el anterior, pero dividiendo por el grado
-    del nodo de destino, lo que penaliza a los nodos muy conectados.}
-  \item{`communicability`}{`exp(A)`, segun Estrada y Hatano (2008), que pesa
-    los caminos de longitud k por `1/k!`. **Degenera en redes grandes**: vea
-    la seccion siguiente.}
-  \item{`communicability_normalized`}{`exp(D^-1/2 A D^-1/2)`. Su radio
-    espectral es 1, de modo que todos los autovalores contribuyen y la
-    medida conserva informacion sobre los pares de nodos.}
+  \item{`shortest_path`}{Number of hops, or sum of weights when
+    `weighted = TRUE`. The classical network medicine metric.}
+  \item{`random_walk`}{Random walk with restart: the row of each node is the
+    probability mass the others receive when the walk always restarts there.
+    It accounts for there being many paths, not just the shortest one.}
+  \item{`biased_random_walk`}{As above, but divided by the degree of the
+    destination node, which penalises highly connected nodes.}
+  \item{`communicability`}{`exp(A)`, after Estrada and Hatano (2008), which
+    weighs paths of length k by `1/k!`. **It degenerates on large
+    networks**: see the next section.}
+  \item{`communicability_normalized`}{`exp(D^-1/2 A D^-1/2)`. Its spectral
+    radius is 1, so every eigenvalue contributes and the measure keeps
+    information about the pairs of nodes.}
 }
-Las tres ultimas producen una cercania que se convierte en distancia con
-`1 - (log C - min log C) / (max log C - min log C)`, la misma transformacion
-que usa NetMedPy, de modo que el resultado cae siempre en `[0, 1]`.
+The last three produce a closeness, turned into a distance by
+`1 - (log C - min log C) / (max log C - min log C)`, the same transformation
+NetMedPy uses, so that the result always falls in `[0, 1]`.
 }
 
-\section{Degeneracion de la comunicabilidad}{
+\section{Degeneracy of communicability}{
 
-`exp(A)` crece como `exp(lambda_1)`, y los terminos siguientes pesan
-`exp(lambda_k - lambda_1)`. En un interactoma con nodos muy conectados esa
-diferencia es enorme: en el de 18.642 nodos del articulo de NetMedPy,
-`lambda_1 = 131,3` y `lambda_2 = 92,7`, de modo que el segundo termino pesa
-`2e-17`, por debajo de la precision de un `double`. La matriz es entonces de
-rango 1 y la medida se reduce a un producto de centralidades de autovector:
-dos nodos resultan proximos por ser ambos centrales, aunque no haya ningun
-camino corto entre ellos. La funcion avisa cuando esto ocurre.
+`exp(A)` grows as `exp(lambda_1)`, and the following terms weigh
+`exp(lambda_k - lambda_1)`. In an interactome with highly connected nodes
+that difference is enormous: in the 18,642-node one from the NetMedPy paper,
+`lambda_1 = 131.3` and `lambda_2 = 92.7`, so the second term weighs `2e-17`,
+below the precision of a `double`. The matrix is then of rank 1 and the
+measure reduces to a product of eigenvector centralities: two nodes come out
+close because both are central, even with no short path between them. The
+function warns when this happens.
 }
 
 \examples{
@@ -113,5 +111,5 @@ Erten S, Bebek G, Ewing RM, Koyuturk M (2011). DADA: degree-aware algorithms
   \doi{10.1186/1756-0381-4-19}
 }
 \seealso{
-[nm_distances_from_matrix()] para metricas propias.
+[nm_distances_from_matrix()] for metrics of your own.
 }

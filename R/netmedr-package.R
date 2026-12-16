@@ -1,14 +1,15 @@
-#' netmedr: medicina de redes rapida y reproducible
+#' netmedr: fast and reproducible network medicine
 #'
-#' Flujo de trabajo habitual:
+#' The usual workflow:
 #'
-#' 1. `g <- nm_largest_component(graph)` para quedarse con la parte conexa.
-#' 2. `d <- nm_distances(g)` calcula una vez todas las distancias.
-#' 3. [nm_lcc_significance()] comprueba que el conjunto de genes se agrupa.
-#' 4. [nm_proximity()] o [nm_separation()] miden y contrastan.
-#' 5. [nm_screening()] repite lo anterior sobre miles de pares.
+#' 1. `g <- nm_largest_component(graph)` to keep the connected part.
+#' 2. `d <- nm_distances(g)` computes every distance once.
+#' 3. [nm_lcc_significance()] checks that the gene set clusters.
+#' 4. [nm_proximity()] or [nm_separation()] measure and test.
+#' 5. [nm_screening()] repeats the above over thousands of pairs.
 #'
-#' Suba el numero de hilos con `options(netmedr.threads = parallel::detectCores())`.
+#' Raise the thread count with
+#' `options(netmedr.threads = parallel::detectCores())`.
 #'
 #' @keywords internal
 #' @useDynLib netmedr, .registration = TRUE

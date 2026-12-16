@@ -1,23 +1,25 @@
 # netmedr 0.2.0
 
-* Nuevas metricas de distancia en `nm_distances()`: `random_walk`,
-  `biased_random_walk`, `communicability` y `communicability_normalized`.
-  Se calculan por iteracion de punto fijo y por desarrollo espectral sobre la
-  matriz dispersa, en lugar de invertir o exponenciar una matriz densa, lo que
-  las hace viables en redes de decenas de miles de nodos.
-* `nm_distances()` avisa cuando `exp(A)` es numericamente de rango 1 y la
-  comunicabilidad degenera en un producto de centralidades de autovector.
-* `nm_proximity()` avisa cuando los dos conjuntos de nodos se solapan, y
-  `nm_screening()` informa del solapamiento en la columna `n_overlap`.
-* El primer argumento de metrica de `nm_distances()` pasa a ser `metric`;
-  `weighted` queda en tercer lugar.
-* Nueva vignette, `vignette("netmedr")`, con el flujo completo sobre una red de
-  ejemplo y los dos resultados de la validacion que conviene tener presentes al
-  interpretar: el solapamiento de los conjuntos y la degeneracion de la
-  comunicabilidad cruda. Se construye con `knitr` y el paquete `markdown`, sin
-  necesidad de pandoc ni de LaTeX.
+* New distance metrics in `nm_distances()`: `random_walk`,
+  `biased_random_walk`, `communicability` and `communicability_normalized`.
+  They are computed by fixed-point iteration and by spectral expansion over the
+  sparse matrix, rather than by inverting or exponentiating a dense one, which
+  makes them feasible on networks of tens of thousands of nodes.
+* `nm_distances()` warns when `exp(A)` is numerically of rank 1 and
+  communicability degenerates into a product of eigenvector centralities.
+* `nm_proximity()` warns when the two node sets overlap, and `nm_screening()`
+  reports the overlap in the `n_overlap` column.
+* The metric argument of `nm_distances()` becomes `metric`, in second place;
+  `weighted` moves to third.
+* New vignette, `vignette("netmedr")`, covering the whole workflow on an example
+  network along with the two validation results worth keeping in mind when
+  reading an output: overlapping sets, and the degeneracy of raw
+  communicability. It is built with `knitr` and the `markdown` package, so it
+  needs neither pandoc nor LaTeX.
+* Documentation, messages and the vignette are in English. Earlier drafts were
+  in Spanish.
 
 # netmedr 0.1.0
 
-* Primera version: `nm_distances()`, `nm_lcc_significance()`,
-  `nm_proximity()`, `nm_separation()`, `nm_screening()` y los modelos nulos.
+* First version: `nm_distances()`, `nm_lcc_significance()`, `nm_proximity()`,
+  `nm_separation()`, `nm_screening()` and the null models.

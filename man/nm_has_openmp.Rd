@@ -2,15 +2,15 @@
 % Please edit documentation in R/distances.R
 \name{nm_has_openmp}
 \alias{nm_has_openmp}
-\title{Comprueba si netmedr se compilo con OpenMP}
+\title{Check whether netmedr was compiled with OpenMP}
 \usage{
 nm_has_openmp()
 }
 \value{
-`TRUE` si hay soporte de OpenMP.
+`TRUE` when OpenMP support is present.
 }
 \description{
-Sin OpenMP el paquete funciona, pero siempre con un solo hilo.
+Without OpenMP the package still works, but always on a single thread.
 }
 \examples{
 nm_has_openmp()

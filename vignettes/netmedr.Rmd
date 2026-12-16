@@ -1,8 +1,8 @@
 ---
-title: "Cribado de medicina de redes con netmedr"
+title: "Network medicine screening with netmedr"
 output: markdown::html_format
 vignette: >
-  %\VignetteIndexEntry{Cribado de medicina de redes con netmedr}
+  %\VignetteIndexEntry{Network medicine screening with netmedr}
   %\VignetteEngine{knitr::knitr}
   %\VignetteEncoding{UTF-8}
 ---
@@ -12,290 +12,286 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 options(netmedr.threads = 2)
 ```
 
-La medicina de redes pregunta si un conjunto de nodos esta mas cerca de otro de
-lo que cabria esperar por azar. Las dianas de un farmaco frente a los genes de
-una enfermedad, por ejemplo. `netmedr` calcula esa distancia y la contrasta
-contra un modelo nulo que conserva el grado de los nodos.
+Network medicine asks whether one set of nodes lies closer to another than
+chance would allow. The targets of a drug against the genes of a disease, for
+instance. `netmedr` measures that distance and tests it against a null model
+that preserves node degree.
 
-El paquete esta pensado para cribar: no una pareja de conjuntos, sino cientos.
+The package is built for screening: not one pair of sets, but hundreds.
 
-## El flujo de trabajo
+## The workflow
 
-Las distancias entre todos los pares de nodos se calculan **una sola vez** y se
-reutilizan en todas las parejas y en todas las iteraciones del nulo. Ese es el
-motivo de que el cribado sea viable: sobre un interactoma de 18.642 nodos, las
-distancias tardan 1,9 segundos y a partir de ahi cada enfermedad cuesta
-milisegundos.
+The distances between every pair of nodes are computed **once** and reused
+across every pair and every null-model iteration. That is why screening is
+feasible: on an interactome of 18,642 nodes the distances take 1.9 seconds, and
+from there each disease costs milliseconds.
 
-```{r carga}
+```{r load}
 library(netmedr)
 nm_has_openmp()
 ```
 
-## Una red de ejemplo
+## An example network
 
-Para que el ejemplo se entienda, usamos una red con estructura conocida: diez
-modulos de sesenta nodos, densos por dentro y unidos entre si por unas pocas
-aristas.
+To keep the example legible, we use a network with known structure: ten modules
+of sixty nodes, dense inside and joined to each other by a few edges.
 
-```{r red}
+```{r network}
 set.seed(42)
 g <- igraph::sample_islands(islands.n = 10, islands.size = 60,
                             islands.pin = 0.08, n.inter = 2)
 igraph::V(g)$name <- paste0("n", seq_len(igraph::vcount(g)))
 g <- nm_largest_component(g)
 
-cat(igraph::vcount(g), "nodos,", igraph::ecount(g), "aristas, diametro",
+cat(igraph::vcount(g), "nodes,", igraph::ecount(g), "edges, diameter",
     igraph::diameter(g), "\n")
 ```
 
-`nm_largest_component()` se queda con la componente conexa mayor. Conviene
-hacerlo: los nodos aislados dan distancias infinitas que luego hay que tratar
-como casos especiales.
+`nm_largest_component()` keeps the largest connected component. It is worth
+doing: isolated nodes give infinite distances that then have to be handled as
+special cases.
 
-Las distancias se calculan una vez:
+The distances are computed once:
 
-```{r distancias}
+```{r distances}
 d <- nm_distances(g)
 d
 ```
 
-El objeto guarda la matriz en C++ como `float`, la mitad de memoria que un
-`double`. Sobre el interactoma de 18.642 nodos ocupa 1,3 GB.
+The object holds the matrix in C++ as `float`, half the memory of a `double`.
+On the 18,642-node interactome it takes 1.3 GB.
 
-Definimos las dianas de un farmaco imaginario y tres conjuntos de genes:
+We define the targets of an imaginary drug and three gene sets:
 
-```{r conjuntos}
-vivos <- igraph::V(g)$name
-modulo <- function(k) vivos[vivos %in% paste0("n", (k - 1) * 60 + 1:60)]
+```{r sets}
+alive <- igraph::V(g)$name
+module <- function(k) alive[alive %in% paste0("n", (k - 1) * 60 + 1:60)]
 
-dianas     <- modulo(1)[1:10]
-mismo_mod  <- modulo(1)[21:32]
-otro_mod   <- modulo(7)[21:32]
+drug_targets <- module(1)[1:10]
+same_module <- module(1)[21:32]
+other_module <- module(7)[21:32]
 ```
 
-## Proximidad
+## Proximity
 
-La AMSPL es la distancia media de cada diana a la mas cercana de las fuentes.
-Es un numero descriptivo, sin contraste:
+The AMSPL is the mean distance from each target to the closest of the sources.
+It is a descriptive number, with no test attached:
 
 ```{r amspl}
-a_cerca <- nm_amspl(d, dianas, mismo_mod)
-a_lejos <- nm_amspl(d, dianas, otro_mod)
-c(mismo_modulo = a_cerca, otro_modulo = a_lejos)
+a_near <- nm_amspl(d, drug_targets, same_module)
+a_far <- nm_amspl(d, drug_targets, other_module)
+c(same_module = a_near, other_module = a_far)
 ```
 
-Ese `r round(a_cerca, 2)` frente a `r round(a_lejos, 2)` ya sugiere la
-respuesta, pero no dice si la diferencia es esperable. `nm_proximity()` la contrasta contra conjuntos aleatorios del
-mismo grado:
+That `r round(a_near, 2)` against `r round(a_far, 2)` already suggests the
+answer, but says nothing about whether the difference is to be expected.
+`nm_proximity()` tests it against random sets of the same degree:
 
-```{r proximidad}
-pr <- nm_proximity(g, d, dianas, mismo_mod, n_iter = 500, seed = 1)
+```{r proximity}
+pr <- nm_proximity(g, d, drug_targets, same_module, n_iter = 500, seed = 1)
 pr
 ```
 
-Observado `r round(pr$observed, 2)` frente a un nulo de `r round(pr$mu, 2)`:
-la z es negativa y el valor p, el minimo que permiten 500 iteraciones. El mismo contraste con el modulo lejano da
-lo contrario:
+Observed `r round(pr$observed, 2)` against a null of `r round(pr$mu, 2)`: the z
+score is negative and the p-value the smallest 500 iterations allow. The same
+test against the distant module gives the opposite:
 
-```{r proximidad-lejos}
-pl <- nm_proximity(g, d, dianas, otro_mod, n_iter = 500, seed = 1)
+```{r proximity-far}
+pl <- nm_proximity(g, d, drug_targets, other_module, n_iter = 500, seed = 1)
 pl
 ```
 
-La z es **positiva**, es decir mas lejos de lo esperado, y el valor p de una
-cola queda cerca de 1. La prueba es unilateral por la izquierda, porque la hipotesis que
-interesa es la cercania.
+The z score is **positive**, that is farther than expected, and the one-sided
+p-value sits near 1. The test is one-sided on the left, because the hypothesis
+of interest is closeness.
 
-## Cribar muchas parejas
+## Screening many pairs
 
-`nm_screening()` recorre todas las combinaciones de dos listas con nombre,
-paraleliza el nulo y corrige por comparaciones multiples:
+`nm_screening()` walks every combination of two named lists, parallelises the
+null and corrects for multiple comparisons:
 
-```{r cribado}
+```{r screening}
 res <- nm_screening(
   g, d,
-  targets = list(farmaco = dianas),
-  sources = list(mismo_modulo = mismo_mod,
-                 otro_modulo  = otro_mod,
-                 mezcla       = c(modulo(1)[41:46], modulo(5)[41:46])),
+  targets = list(drug = drug_targets),
+  sources = list(same_module  = same_module,
+                 other_module = other_module,
+                 mixture      = c(module(1)[41:46], module(5)[41:46])),
   n_iter = 500, seed = 1)
 
 res[, c("source", "n_source", "n_overlap", "observed", "mu", "z",
         "p_value", "p_adjusted")]
 ```
 
-Las filas salen ordenadas por z, de la mas proxima a la mas lejana. El ajuste
-por defecto es Benjamini-Hochberg; se cambia con `p_adjust`.
+Rows come out ordered by z, from the closest to the farthest. The default
+adjustment is Benjamini-Hochberg; change it with `p_adjust`.
 
-La columna `n_overlap` cuenta los nodos que comparten los dos conjuntos. No es
-decorativa: al final de esta vignette se ve por que.
+The `n_overlap` column counts the nodes the two sets share. It is not
+decoration: the end of this vignette shows why.
 
-## Separacion y agrupamiento
+## Separation and clustering
 
-`nm_separation()` mide si dos modulos ocupan la misma region de la red
-(Menche et al., 2015). Un valor positivo indica que estan separados:
+`nm_separation()` measures whether two modules occupy the same region of the
+network (Menche et al., 2015). A positive value means they are apart:
 
-```{r separacion}
-nm_separation(g, d, mismo_mod, otro_mod, n_iter = 500, seed = 1)
+```{r separation}
+nm_separation(g, d, same_module, other_module, n_iter = 500, seed = 1)
 ```
 
-Aqui conviene mirar el valor p de dos colas, porque la hipotesis es que los
-modulos difieren del azar en cualquiera de los dos sentidos.
+Here it is the two-sided p-value to look at, because the hypothesis is that the
+modules differ from chance in either direction.
 
-`nm_lcc_significance()` responde a otra pregunta: si un conjunto de nodos se
-agrupa en la red en lugar de estar disperso.
+`nm_lcc_significance()` answers a different question: whether a set of nodes
+clusters in the network instead of lying scattered.
 
 ```{r lcc}
-nm_lcc_significance(g, c(dianas, mismo_mod), n_iter = 500, seed = 1)
+nm_lcc_significance(g, c(drug_targets, same_module), n_iter = 500, seed = 1)
 ```
 
-## Modelos nulos
+## Null models
 
-El modelo nulo decide contra que se compara. Hay cuatro:
+The null model decides what the comparison is against. There are four:
 
-```{r nulos}
+```{r nulls}
 for (m in c("degree_binning", "degree_match", "uniform")) {
-  r <- nm_proximity(g, d, dianas, mismo_mod, null_model = m,
+  r <- nm_proximity(g, d, drug_targets, same_module, null_model = m,
                     n_iter = 500, seed = 1)
   cat(sprintf("%-16s z = %7.3f\n", m, r$z))
 }
 ```
 
-- `degree_binning`, el valor por defecto, agrupa los nodos en bloques de grado
-  parecido. Es el unico practico en redes grandes, donde los grados altos son
-  unicos.
-- `degree_match` exige grado identico. Es el mas estricto y el que mejor
-  reproduce los valores publicados del caso de vitamina D.
-- `strength_binning` usa la suma de pesos en lugar del grado, para redes
-  ponderadas.
-- `uniform` no controla el grado. Sirve de contraste: si el resultado solo
-  aparece con `uniform`, lo que se esta midiendo es centralidad.
+- `degree_binning`, the default, groups nodes into blocks of similar degree. It
+  is the only practical one on large networks, where high degrees are unique.
+- `degree_match` demands identical degree. It is the strictest, and the one that
+  best reproduces the published values of the vitamin D case.
+- `strength_binning` uses the sum of weights instead of degree, for weighted
+  networks.
+- `uniform` does not control for degree. It serves as a contrast: if a result
+  appears only with `uniform`, what is being measured is centrality.
 
-Con `nm_null_custom()` se puede dar la lista de candidatos a mano, por ejemplo
-para restringir el muestreo a genes expresados en un tejido.
+With `nm_null_custom()` the candidate list can be given by hand, for instance to
+restrict sampling to genes expressed in one tissue.
 
-## Reproducibilidad
+## Reproducibility
 
-Una semilla fija da el mismo resultado **con independencia del numero de
-hilos**. Cada iteracion deriva su propia semilla, de modo que el reparto entre
-nucleos no altera nada:
+A fixed seed gives the same result **whatever the number of threads**. Each
+iteration derives its own seed, so how the work is split across cores changes
+nothing:
 
-```{r hilos}
-z1 <- nm_proximity(g, d, dianas, mismo_mod, n_iter = 500, seed = 7,
+```{r threads}
+z1 <- nm_proximity(g, d, drug_targets, same_module, n_iter = 500, seed = 7,
                    threads = 1)$z
-z4 <- nm_proximity(g, d, dianas, mismo_mod, n_iter = 500, seed = 7,
+z4 <- nm_proximity(g, d, drug_targets, same_module, n_iter = 500, seed = 7,
                    threads = 4)$z
 identical(z1, z4)
 ```
 
-En el cribado la semilla de cada pareja se deriva de la global, asi que anadir
-o quitar enfermedades de la lista no cambia el resultado de las demas.
+In screening, each pair's seed is derived from the global one, so adding or
+removing diseases from the list does not change the result for the others.
 
-Los valores p llevan la correccion `+1`: con 500 iteraciones el minimo es
-1/501, nunca 0. Un cero exacto afirmaria que el resultado es imposible por
-azar, que no es lo que muestran 500 muestras.
+The p-values carry the `+1` correction: with 500 iterations the smallest is
+1/501, never 0. An exact zero would claim the result is impossible by chance,
+which is not what 500 samples show.
 
-## Las cinco metricas
+## The five metrics
 
-La distancia no tiene por que ser el camino minimo. `metric` admite cinco:
+The distance need not be the shortest path. `metric` takes five:
 
-```{r metricas}
+```{r metrics}
 for (m in c("shortest_path", "random_walk", "communicability_normalized")) {
   dm <- nm_distances(g, metric = m)
-  r <- nm_proximity(g, dm, dianas, mismo_mod, n_iter = 500, seed = 1)
+  r <- nm_proximity(g, dm, drug_targets, same_module, n_iter = 500, seed = 1)
   cat(sprintf("%-28s z = %7.3f\n", m, r$z))
 }
 ```
 
-Las de difusion tienen en cuenta todos los caminos, no solo el mas corto. Su
-coste sobre el interactoma de 18.642 nodos:
+The diffusion metrics account for every path, not just the shortest one. Their
+cost on the 18,642-node interactome:
 
-| Metrica | Tiempo | Iteraciones o terminos |
+| Metric | Time | Iterations or terms |
 |---|---|---|
-| `shortest_path` | 1,90 s | --- |
-| `random_walk` | 45,5 s | 58 iteraciones |
-| `biased_random_walk` | 48,1 s | 58 iteraciones |
-| `communicability` | 1,22 s | 1 autovalor de 8 |
-| `communicability_normalized` | 16,1 s | 12 terminos |
+| `shortest_path` | 1.90 s | --- |
+| `random_walk` | 45.5 s | 58 iterations |
+| `biased_random_walk` | 48.1 s | 58 iterations |
+| `communicability` | 1.22 s | 1 eigenvalue of 8 |
+| `communicability_normalized` | 16.1 s | 12 terms |
 
-El paseo aleatorio se resuelve por iteracion de punto fijo y la comunicabilidad
-por desarrollo espectral, en lugar de invertir y exponenciar una matriz densa,
-que para esa red exigiria 2,6 GB.
+The random walk is solved by fixed-point iteration and communicability by
+spectral expansion, rather than by inverting and exponentiating a dense matrix,
+which for that network would demand 2.6 GB.
 
-En las metricas de difusion el peso de una arista es una **afinidad**: a mayor
-peso, mas cerca. En `shortest_path` es lo contrario, una distancia. El paquete
-avisa si se pasan pesos a una metrica de difusion.
+In the diffusion metrics an edge weight is an **affinity**: the larger the
+weight, the closer the nodes. In `shortest_path` it is the opposite, a distance.
+The package warns when weights are passed to a diffusion metric.
 
-## Dos cosas que conviene vigilar
+## Two things worth watching
 
-Las dos salieron de validar el paquete contra el caso de vitamina D del
-articulo de NetMedPy. El informe completo esta en
+Both came out of validating the package against the vitamin D case of the
+NetMedPy paper. The full report is at
 `system.file("validation", "RESULTS.md", package = "netmedr")`.
 
-### El solapamiento de los conjuntos infla la senal
+### Overlapping sets inflate the signal
 
-La AMSPL incluye los pares de un nodo consigo mismo, que aportan distancia 0.
-Si una diana figura tambien en la lista de genes de la enfermedad, baja la
-media sin que eso diga nada sobre la red.
+The AMSPL includes the pairs of a node with itself, which contribute a distance
+of 0. If a target also appears in the disease gene list, it lowers the mean
+without that saying anything about the network.
 
-En el caso de vitamina D, once de las quince dianas estan anotadas tambien como
-genes de inflamacion. Al excluir esos pares con `exclude_self = TRUE`:
+In the vitamin D case, eleven of the fifteen targets are annotated as
+inflammation genes as well. Excluding those pairs with `exclude_self = TRUE`:
 
-| Enfermedad | Dianas solapadas | z | z sin los ceros |
+| Disease | Overlapping targets | z | z without the zeros |
 |---|---|---|---|
-| Inflammation | 11 | -8,50 | -0,96 |
-| CAD | 8 | -6,07 | -0,49 |
-| Asthma | 9 | -5,21 | -0,16 |
-| Vitamin D Def | 4 | -5,74 | -2,99 |
-| Factor IX Def | 0 | -0,06 | -0,06 |
+| Inflammation | 11 | -8.50 | -0.96 |
+| CAD | 8 | -6.07 | -0.49 |
+| Asthma | 9 | -5.21 | -0.16 |
+| Vitamin D Def | 4 | -5.74 | -2.99 |
+| Factor IX Def | 0 | -0.06 | -0.06 |
 
-De las trece enfermedades, solo el deficit de vitamina D sigue siendo
-significativo. El valor por defecto `exclude_self = FALSE` reproduce la
-definicion de Guney et al. (2016), asi que no es un error de calculo, sino una
-propiedad de la medida: una diana ya anotada como gen de la enfermedad confirma
-la anotacion de partida, no que el farmaco actue cerca del modulo. Por eso
-`netmedr` avisa cuando los conjuntos se solapan e informa de `n_overlap`.
+Of the thirteen diseases, only vitamin D deficiency remains significant. The
+default `exclude_self = FALSE` reproduces the definition of Guney et al. (2016),
+so this is not a computational error but a property of the measure: a target
+already annotated as a disease gene confirms the starting annotation, not that
+the drug acts near the module. This is why `netmedr` warns when the sets overlap
+and reports `n_overlap`.
 
-### La comunicabilidad cruda degenera en redes grandes
+### Raw communicability degenerates on large networks
 
-`exp(A)` pondera cada autovalor por `exp(lambda_k)`. En el interactoma los dos
-mayores son 131,3 y 92,7, de modo que el segundo pesa `exp(92,7 - 131,3)`, es
-decir 1,7e-17 frente al primero: por debajo de la precision de un `double`.
+`exp(A)` weighs each eigenvalue by `exp(lambda_k)`. On the interactome the two
+largest are 131.3 and 92.7, so the second weighs `exp(92.7 - 131.3)`, that is
+1.7e-17 against the first: below the precision of a `double`.
 
-La matriz resulta entonces de rango 1 y la medida deja de depender de los
-caminos entre cada par; pasa a ser un producto de centralidades de autovector.
-Sobre la z, la comunicabilidad cruda correlaciona 0,09 con el camino minimo,
-frente a 0,86-0,98 de las otras tres, y da z positiva para las trece
-enfermedades.
+The matrix is then of rank 1 and the measure stops depending on the paths
+between each pair; it becomes a product of eigenvector centralities. On the z
+scores, raw communicability correlates 0.09 with the shortest path, against
+0.86-0.98 for the other three, and gives a positive z for all thirteen diseases.
 
-Conviene matizarlo: sobre la AMSPL cruda, que es lo que grafica la figura 1D
-del articulo, la comunicabilidad si acompana a las demas (0,75-0,81). La
-degeneracion no rompe el orden de las puntuaciones, sino el contraste
-estadistico. `netmedr` avisa cuando la detecta y ofrece
-`communicability_normalized`, cuyo radio espectral es 1.
+A qualification is in order: on the raw AMSPL, which is what figure 1D of the
+paper plots, communicability does track the others (0.75-0.81). The degeneracy
+does not break the ordering of the scores, but the statistical test on them.
+`netmedr` warns when it detects this and offers
+`communicability_normalized`, whose spectral radius is 1.
 
-## Guardar la matriz
+## Saving the matrix
 
-Calcular las distancias de una red grande cuesta minutos de CPU. Se pueden
-guardar en disco y recuperarlas en otra sesion:
+Computing the distances of a large network costs minutes of CPU time. They can
+be written to disk and read back in another session:
 
-```{r guardar}
-ruta <- tempfile()
-nm_write_distances(d, ruta)
-d2 <- nm_read_distances(ruta)
-identical(nm_amspl(d, dianas, mismo_mod), nm_amspl(d2, dianas, mismo_mod))
+```{r save}
+path <- tempfile()
+nm_write_distances(d, path)
+d2 <- nm_read_distances(path)
+identical(nm_amspl(d, drug_targets, same_module), nm_amspl(d2, drug_targets, same_module))
 ```
 
-```{r limpiar, include = FALSE}
-unlink(c(ruta, paste0(ruta, ".meta")))
+```{r cleanup, include = FALSE}
+unlink(c(path, paste0(path, ".meta")))
 ```
 
-Tambien se puede partir de una matriz calculada fuera, con
-`nm_distances_from_matrix()`, siempre que tenga nombres de fila y columna
-iguales y en el mismo orden.
+A matrix computed elsewhere can also be the starting point, through
+`nm_distances_from_matrix()`, as long as its row and column names are equal and
+in the same order.
 
-## Referencias
+## References
 
 Guney E, Menche J, Vidal M, Barabasi AL (2016). Network-based in silico drug
 efficacy screening. *Nature Communications* 7:10331.

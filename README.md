@@ -1,143 +1,142 @@
 # netmedr
 
-Medicina de redes en R: localizacion de un conjunto de genes, proximidad y
-separacion entre conjuntos, y cribado masivo de pares de farmaco y enfermedad,
-con significancia estadistica frente a modelos nulos que conservan el grado.
+Network medicine in R: localization of a gene set, proximity and separation
+between sets, and large-scale screening of drug-disease pairs, with statistical
+significance against degree-preserving null models.
 
-El nucleo esta en C++. Las distancias entre todos los pares de nodos se
-calculan una sola vez y se reutilizan en cada iteracion del modelo nulo, que es
-lo que hace viable el cribado a gran escala en un ordenador de sobremesa.
+The core is written in C++. The distances between every pair of nodes are
+computed once and reused across every null-model iteration, which is what makes
+large-scale screening feasible on a desktop computer.
 
-## Instalacion
+## Installation
 
 ```r
 # install.packages("remotes")
 remotes::install_github("Gustavo-Bruges/netmedr")
 ```
 
-Para instalarlo con la vignette incluida:
+To install it with the vignette included:
 
 ```r
 remotes::install_github("Gustavo-Bruges/netmedr", build_vignettes = TRUE)
 ```
 
-Desde una copia local del codigo:
+From a local copy of the source:
 
 ```sh
 R CMD INSTALL netmedr
 ```
 
-Necesita un compilador de C++ con OpenMP. Sin OpenMP el paquete funciona, pero
-con un solo hilo: compruebelo con `nm_has_openmp()`.
+It needs a C++ compiler with OpenMP. Without OpenMP the package still works, but
+on a single thread: check with `nm_has_openmp()`.
 
-## Uso
+## Usage
 
 ```r
 library(netmedr)
 options(netmedr.threads = parallel::detectCores())
 
-ppi <- nm_largest_component(ppi)          # la proximidad exige una red conexa
-d   <- nm_distances(ppi)                  # una sola vez, 4 bytes por par
-nulo <- nm_null_model(ppi, "degree_binning", bin_size = 100)
+ppi  <- nm_largest_component(ppi)   # proximity requires a connected network
+d    <- nm_distances(ppi)           # once only, 4 bytes per pair
+null <- nm_null_model(ppi, "degree_binning", bin_size = 100)
 
-# Otras metricas: random_walk, biased_random_walk, communicability,
+# Other metrics: random_walk, biased_random_walk, communicability,
 # communicability_normalized
 d_rw <- nm_distances(ppi, "random_walk")
 
-# El conjunto de genes, se agrupa en una region de la red?
-nm_lcc_significance(ppi, genes_enfermedad, null_model = nulo)
+# Does the gene set cluster in one region of the network?
+nm_lcc_significance(ppi, disease_genes, null_model = null)
 
-# Estan las dianas del farmaco mas cerca de la enfermedad de lo esperado?
-nm_proximity(ppi, d, targets = dianas, sources = genes_enfermedad,
-             null_model = nulo)
+# Are the drug targets closer to the disease than expected?
+nm_proximity(ppi, d, targets = drug_targets, sources = disease_genes,
+             null_model = null)
 
-# Miles de pares de una vez, con correccion por comparaciones multiples
-nm_screening(ppi, d, targets = lista_farmacos, sources = lista_enfermedades,
-             null_model = nulo)
+# Thousands of pairs at once, corrected for multiple comparisons
+nm_screening(ppi, d, targets = drug_list, sources = disease_list,
+             null_model = null)
 ```
 
-`nm_distances()` devuelve un puntero a memoria de C++ que no sobrevive al
-cierre de la sesion. Para conservarlo use `nm_write_distances()` y
+`nm_distances()` returns a pointer into C++ memory that does not survive the end
+of the session. To keep it, use `nm_write_distances()` and
 `nm_read_distances()`.
 
-### Metricas
+### Metrics
 
-| Metrica | Que mide | Coste en 18.642 nodos |
+| Metric | What it measures | Cost on 18,642 nodes |
 |---|---|---|
-| `shortest_path` | Saltos, o suma de pesos | 1,9 s |
-| `random_walk` | Paseo aleatorio con reinicio | 45 s |
-| `biased_random_walk` | Igual, penalizando los nodos muy conectados | 48 s |
-| `communicability` | `exp(A)`, por desarrollo espectral | 1,2 s |
+| `shortest_path` | Hops, or sum of weights | 1.9 s |
+| `random_walk` | Random walk with restart | 45 s |
+| `biased_random_walk` | The same, penalising highly connected nodes | 48 s |
+| `communicability` | `exp(A)`, by spectral expansion | 1.2 s |
 | `communicability_normalized` | `exp(D^-1/2 A D^-1/2)` | 16 s |
 
-Para cualquier otra, calculela fuera y pasela con
+For anything else, compute it elsewhere and pass it through
 `nm_distances_from_matrix()`.
 
-**Cuidado con `communicability`.** En un interactoma dominado por nodos muy
-conectados, `exp(A)` es numericamente de rango 1 y la medida degenera en un
-producto de centralidades de autovector. El paquete avisa cuando ocurre; la
-variante normalizada no tiene ese problema.
+**Beware of `communicability`.** On an interactome dominated by highly connected
+nodes, `exp(A)` is numerically of rank 1 and the measure degenerates into a
+product of eigenvector centralities. The package warns when this happens; the
+normalized variant does not have the problem.
 
-## Relacion con otros paquetes
+## Relation to other packages
 
-[NetSci](https://cran.r-project.org/package=NetSci) (CRAN, GPL-2) ya calcula
-LCC, proximidad y separacion en R. `netmedr` se diferencia en el nucleo
-compilado, la reutilizacion de la matriz de distancias, la proximidad
-simetrica, los modelos nulos por fuerza y definidos por el usuario, la
-reproducibilidad a partir de una sola semilla y la correccion por comparaciones
-multiples en el cribado.
+[NetSci](https://cran.r-project.org/package=NetSci) (CRAN, GPL-2) already
+computes LCC, proximity and separation in R. `netmedr` differs in its compiled
+core, the reuse of the distance matrix, symmetric proximity, strength-based and
+user-defined null models, reproducibility from a single seed, and the
+multiple-comparison correction in screening.
 
-El metodo procede de
-[NetMedPy](https://github.com/menicgiulia/NetMedPy) (Python), que a su vez
-implementa a Guney et al. (2016) y Menche et al. (2015). `netmedr` es una
-reimplementacion a partir de las formulas publicadas, no una traduccion del
-codigo, y se aparta de NetMedPy en cuatro puntos deliberados:
+The method comes from
+[NetMedPy](https://github.com/menicgiulia/NetMedPy) (Python), which in turn
+implements Guney et al. (2016) and Menche et al. (2015). `netmedr` is a
+reimplementation from the published formulas, not a translation of the code, and
+departs from NetMedPy on four deliberate points:
 
-| Punto | NetMedPy | netmedr |
+| Point | NetMedPy | netmedr |
 |---|---|---|
-| Agrupamiento por grado | Un nodo cuyo grado cierra un intervalo se muestrea del intervalo siguiente | Cada nodo se asigna directamente a su grupo |
-| Valor p | Sin correccion, puede valer exactamente 0 | Con correccion `+1`; `pseudocount = FALSE` reproduce el original |
-| Semilla | Sin parametro; el cribado en paralelo no es reproducible | Semilla explicita; el resultado no depende del numero de hilos |
-| Comparaciones multiples | No se corrigen | `p_adjusted` en `nm_screening()` |
+| Degree binning | A node whose degree closes an interval is sampled from the next interval up | Each node is assigned directly to its group |
+| p-value | Uncorrected, can be exactly 0 | Carries the `+1` correction; `pseudocount = FALSE` reproduces the original |
+| Seed | No parameter; parallel screening is not reproducible | Explicit seed; the result does not depend on the number of threads |
+| Multiple comparisons | Not corrected | `p_adjusted` in `nm_screening()` |
 
-Las dos primeras diferencias cambian los valores: compare siempre con
-`pseudocount = FALSE` antes de atribuir una discrepancia a un error.
+The first two differences change the values: always compare with
+`pseudocount = FALSE` before putting a discrepancy down to a bug.
 
-## Validacion
+## Validation
 
-`inst/validation/vitamin_d.R` reproduce el caso de vitamina D del articulo de
-NetMedPy, con el interactoma de 18.642 nodos y 354.650 aristas que publican los
-autores. El informe completo esta en
+`inst/validation/vitamin_d.R` reproduces the vitamin D case of the NetMedPy
+paper, on the 18,642-node, 354,650-edge interactome the authors publish. The
+full report is at
 [`inst/validation/RESULTS.md`](inst/validation/RESULTS.md).
 
-Resumen: el orden de las 13 enfermedades reproduce la conclusion del articulo,
-y el calculo entero tarda 2,1 s con 20 nucleos (1,9 s de distancias mas 0,3 s
-de 13.000 iteraciones del modelo nulo).
+In short: the ordering of the 13 diseases reproduces the paper's conclusion, and
+the whole computation takes 2.1 s on 20 cores (1.9 s of distances plus 0.3 s for
+13,000 null-model iterations).
 
-Dos resultados que conviene conocer antes de usar la medida:
+Two results worth knowing before using the measure:
 
-- El valor de z depende del modelo nulo. Para la inflamacion va de -6,7
-  (sin control de grado) a -9,2 (grupos de 500 nodos); con grado exacto sale
-  -7,8, frente al -7,64 publicado.
-- Once de las quince dianas de la vitamina D estan anotadas tambien como genes
-  de inflamacion. Como la AMSPL incluye los pares de un nodo consigo mismo, esos
-  pares aportan distancia 0. Al excluirlos con `exclude_self = TRUE`, de las
-  trece enfermedades solo el deficit de vitamina D sigue siendo significativo.
+- The z score depends on the null model. For inflammation it ranges from -6.7
+  (no degree control) to -9.2 (bins of 500 nodes); with exact degree it comes out
+  at -7.8, against the published -7.64.
+- Eleven of the fifteen vitamin D targets are annotated as inflammation genes as
+  well. Since the AMSPL includes the pairs of a node with itself, those pairs
+  contribute a distance of 0. Excluding them with `exclude_self = TRUE`, only
+  vitamin D deficiency remains significant out of the thirteen diseases.
 
-## Advertencia sobre la interpretacion
+## A warning about interpretation
 
-La proximidad mide topologia, no biologia. En una red construida por mineria de
-literatura, un nodo con miles de vecinos acorta casi todas las rutas, y si la
-enfermedad es un nodo de la propia red, medir la cercania de un farmaco a ella
-refleja en parte lo que ya dice esa literatura. Para controlar el sesgo de
-estudio, `nm_null_custom()` permite restringir el muestreo a nodos con un
-numero comparable de publicaciones.
+Proximity measures topology, not biology. In a network built by literature
+mining, a node with thousands of neighbours shortens nearly every route, and if
+the disease is itself a node of the network, measuring a drug's closeness to it
+partly reflects what that literature already says. To control for study bias,
+`nm_null_custom()` allows sampling to be restricted to nodes with a comparable
+number of publications.
 
-## Licencia
+## License
 
 MIT.
 
-## Referencias
+## References
 
 - Guney E, Menche J, Vidal M, Barabasi A-L (2016). Network-based in silico drug
   efficacy screening. *Nature Communications* 7:10331.

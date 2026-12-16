@@ -1,33 +1,32 @@
-#' Modelos nulos por grado
+#' Degree-preserving null models
 #'
-#' Construye los grupos de nodos intercambiables que usan [nm_proximity()],
-#' [nm_separation()], [nm_lcc_significance()] y [nm_screening()]. Cada nodo del
-#' conjunto observado se sustituye por otro de su mismo grupo, de modo que la
-#' muestra aleatoria conserva la distribucion de grados.
+#' Builds the groups of interchangeable nodes used by [nm_proximity()],
+#' [nm_separation()], [nm_lcc_significance()] and [nm_screening()]. Each node of
+#' the observed set is replaced by another node from its own group, so that the
+#' random sample keeps the degree distribution.
 #'
-#' Modelos disponibles:
+#' Available models:
 #' \describe{
-#'   \item{`degree_match`}{Grado exacto. Es el mas estricto, pero en redes con
-#'     nodos muy conectados un grado puede tener un solo nodo, que entonces se
-#'     sustituye por si mismo.}
-#'   \item{`degree_binning`}{Agrupa grados contiguos hasta reunir al menos
-#'     `bin_size` nodos. Es el modelo recomendado para interactomas.}
-#'   \item{`strength_binning`}{Como el anterior, pero sobre la fuerza (suma de
-#'     pesos) en vez del grado. Requiere un atributo de arista `weight`.}
-#'   \item{`uniform`}{Todos los nodos en un solo grupo, sin control de grado.}
+#'   \item{`degree_match`}{Exact degree. The strictest one, but in networks with
+#'     highly connected nodes a degree may hold a single node, which is then
+#'     replaced by itself.}
+#'   \item{`degree_binning`}{Groups consecutive degrees until at least
+#'     `bin_size` nodes are gathered. The recommended model for interactomes.}
+#'   \item{`strength_binning`}{As above, but on strength (sum of weights)
+#'     instead of degree. Requires a `weight` edge attribute.}
+#'   \item{`uniform`}{All nodes in a single group, with no degree control.}
 #' }
 #'
-#' A diferencia de NetMedPy, los grupos se construyen asignando nodos
-#' directamente a su grupo, no mediante un diccionario de grado a grupo. Eso
-#' evita el desajuste por el que un nodo cuyo grado cierra un intervalo se
-#' muestrea del intervalo siguiente.
+#' Unlike NetMedPy, the groups are built by assigning nodes directly to their
+#' group, not through a degree-to-group dictionary. That avoids the off-by-one
+#' by which a node whose degree closes an interval is sampled from the next
+#' interval up.
 #'
-#' @param graph Un grafo de igraph.
-#' @param model Nombre del modelo nulo.
-#' @param bin_size Numero minimo de nodos por grupo en los modelos con
-#'   agrupamiento.
+#' @param graph An igraph graph.
+#' @param model Name of the null model.
+#' @param bin_size Minimum number of nodes per group in the binning models.
 #'
-#' @return Un objeto de clase `nm_null`.
+#' @return An object of class `nm_null`.
 #' @examples
 #' g <- igraph::sample_gnp(200, 0.05)
 #' igraph::V(g)$name <- paste0("n", 1:200)
@@ -38,10 +37,10 @@ nm_null_model <- function(graph,
                                     "strength_binning", "uniform"),
                           bin_size = 100) {
   model <- match.arg(model)
-  if (!inherits(graph, "igraph")) stop("`graph` debe ser un objeto de igraph.", call. = FALSE)
+  if (!inherits(graph, "igraph")) stop("`graph` must be an igraph object.", call. = FALSE)
   nodes <- .nm_names(graph)
   n <- length(nodes)
-  if (bin_size < 1) stop("`bin_size` debe ser 1 o mayor.", call. = FALSE)
+  if (bin_size < 1) stop("`bin_size` must be 1 or greater.", call. = FALSE)
 
   if (model == "uniform") {
     return(.nm_null(rep(1L, n), list(seq_len(n)), nodes, model, bin_size))
@@ -52,7 +51,7 @@ nm_null_model <- function(graph,
     degree_binning = igraph::degree(graph),
     strength_binning = {
       if (!"weight" %in% igraph::edge_attr_names(graph))
-        stop("`strength_binning` requiere un atributo de arista 'weight'.", call. = FALSE)
+        stop("`strength_binning` requires a 'weight' edge attribute.", call. = FALSE)
       igraph::strength(graph)
     })
 
@@ -62,9 +61,9 @@ nm_null_model <- function(graph,
     buckets <- split(seq_len(n), f)
     names(buckets) <- NULL
   } else {
-    # Agrupa valores contiguos hasta reunir al menos bin_size nodos. El ultimo
-    # grupo incompleto se fusiona con el anterior, de modo que ningun grupo
-    # queda por debajo de bin_size (salvo si la red entera es mas pequena).
+    # Gather consecutive values until at least bin_size nodes are collected. A
+    # trailing incomplete group is merged into the previous one, so that no
+    # group falls below bin_size (unless the whole network is smaller).
     ord <- order(value)
     groups <- split(ord, factor(value[ord], levels = unique(value[ord])))
     buckets <- list()
@@ -95,17 +94,17 @@ nm_null_model <- function(graph,
             class = "nm_null")
 }
 
-#' Modelo nulo definido por el usuario
+#' User-defined null model
 #'
-#' Para cada nodo se indica la lista de nodos por los que puede sustituirse.
-#' Sirve, por ejemplo, para restringir el muestreo a proteinas con un numero
-#' comparable de publicaciones, y asi controlar el sesgo de estudio.
+#' For each node, the list of nodes it may be replaced by. Useful, for instance,
+#' to restrict sampling to proteins with a comparable number of publications,
+#' and so control for study bias.
 #'
-#' @param candidates Lista con nombre: cada elemento es un vector de nombres de
-#'   nodo admisibles para el nodo que da nombre al elemento.
-#' @param graph Un grafo de igraph, para validar los nombres.
+#' @param candidates Named list: each element is a vector of node names
+#'   admissible for the node that names the element.
+#' @param graph An igraph graph, used to validate the names.
 #'
-#' @return Un objeto de clase `nm_null`.
+#' @return An object of class `nm_null`.
 #' @examples
 #' g <- igraph::make_ring(6)
 #' igraph::V(g)$name <- LETTERS[1:6]
@@ -116,17 +115,17 @@ nm_null_model <- function(graph,
 nm_null_custom <- function(candidates, graph) {
   nodes <- .nm_names(graph)
   n <- length(nodes)
-  if (is.null(names(candidates))) stop("`candidates` debe ser una lista con nombres.", call. = FALSE)
+  if (is.null(names(candidates))) stop("`candidates` must be a named list.", call. = FALSE)
   missing <- setdiff(nodes, names(candidates))
   if (length(missing))
-    stop("Faltan candidatos para ", length(missing), " nodos, entre ellos: ",
+    stop("Candidates are missing for ", length(missing), " nodes, among them: ",
          paste(utils::head(missing, 5), collapse = ", "), call. = FALSE)
   buckets <- vector("list", n)
   for (k in seq_len(n)) {
     idx <- match(as.character(candidates[[nodes[k]]]), nodes)
     idx <- idx[!is.na(idx)]
     if (!length(idx))
-      stop("El nodo '", nodes[k], "' no tiene ningun candidato presente en la red.", call. = FALSE)
+      stop("Node '", nodes[k], "' has no candidate present in the network.", call. = FALSE)
     buckets[[k]] <- idx
   }
   .nm_null(seq_len(n), buckets, nodes, "custom", NA_integer_)
@@ -135,31 +134,31 @@ nm_null_custom <- function(candidates, graph) {
 #' @exportS3Method base::print
 print.nm_null <- function(x, ...) {
   sz <- lengths(x$buckets)
-  cat("<nm_null>", x$model, "|", length(x$buckets), "grupos para",
-      length(x$nodes), "nodos\n")
-  cat("tamano de grupo: minimo", min(sz), "| mediana", stats::median(sz),
-      "| maximo", max(sz), "\n")
+  cat("<nm_null>", x$model, "|", length(x$buckets), "groups for",
+      length(x$nodes), "nodes\n")
+  cat("group size: min", min(sz), "| median", stats::median(sz),
+      "| max", max(sz), "\n")
   if (min(sz) == 1L)
-    cat("AVISO:", sum(sz == 1L), "grupos tienen un solo nodo, que solo puede",
-        "sustituirse por si mismo.\n")
+    cat("WARNING:", sum(sz == 1L), "groups hold a single node, which can only",
+        "be replaced by itself.\n")
   invisible(x)
 }
 
-# Los grupos se guardan con indices de base 1 en R y se convierten a base 0
-# justo antes de entrar en C++.
+# Groups are stored with 1-based indices in R and converted to 0-based right
+# before they enter C++.
 .nm_buckets0 <- function(null_model) {
   lapply(null_model$buckets, function(b) as.integer(b - 1L))
 }
 
-# Comprueba que el modelo nulo corresponde a la misma red.
+# Checks that the null model belongs to the same network.
 .nm_match_null <- function(null_model, nodes, graph, bin_size) {
   if (is.null(null_model)) return(NULL)
   if (is.character(null_model)) {
     return(nm_null_model(graph, null_model, bin_size = bin_size))
   }
   if (!inherits(null_model, "nm_null"))
-    stop("`null_model` debe ser el nombre de un modelo o un objeto de nm_null_model().", call. = FALSE)
+    stop("`null_model` must be a model name or an object from nm_null_model().", call. = FALSE)
   if (!identical(null_model$nodes, nodes))
-    stop("El modelo nulo se construyo sobre otra red (los nodos no coinciden).", call. = FALSE)
+    stop("The null model was built on a different network (nodes do not match).", call. = FALSE)
   null_model
 }

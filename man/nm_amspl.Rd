@@ -2,27 +2,27 @@
 % Please edit documentation in R/scores.R
 \name{nm_amspl}
 \alias{nm_amspl}
-\title{Longitud media del camino minimo entre dos conjuntos}
+\title{Average minimum shortest path length between two sets}
 \usage{
 nm_amspl(dist, targets, sources, exclude_self = FALSE)
 }
 \arguments{
-\item{dist}{Matriz de distancias de [nm_distances()].}
+\item{dist}{Distance matrix from [nm_distances()].}
 
-\item{targets}{Nodos de partida (en farmacologia, las dianas del farmaco).}
+\item{targets}{Starting nodes (in pharmacology, the drug targets).}
 
-\item{sources}{Nodos de destino (en farmacologia, los genes de la enfermedad).}
+\item{sources}{Destination nodes (in pharmacology, the disease genes).}
 
-\item{exclude_self}{Si es `TRUE`, excluye los pares de un nodo consigo mismo.
-El valor por defecto `FALSE` reproduce NetMedPy; con conjuntos que se
-solapan, esos ceros reducen artificialmente la distancia.}
+\item{exclude_self}{If `TRUE`, excludes the pairs of a node with itself. The
+default `FALSE` reproduces NetMedPy; with overlapping sets those zeros
+lower the distance artificially.}
 }
 \value{
-Un numero.
+A number.
 }
 \description{
-Devuelve el valor crudo de AMSPL, sin modelo nulo. Es la cantidad que
-[nm_proximity()] contrasta.
+Returns the raw AMSPL value, with no null model. It is the quantity that
+[nm_proximity()] tests.
 }
 \examples{
 g <- igraph::make_ring(10)

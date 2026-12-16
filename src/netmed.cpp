@@ -1,12 +1,11 @@
-// netmedr: nucleo en C++ para medidas de medicina de redes.
+// netmedr: C++ core for network medicine measures.
 //
-// La matriz de distancias se guarda como float (4 bytes) en un puntero
-// externo, de modo que una red de 20.000 nodos ocupa 1,6 GB en lugar de los
-// 3,2 GB que necesitaria un double de R.
+// The distance matrix is held as float (4 bytes) behind an external pointer,
+// so that a 20,000-node network takes 1.6 GB instead of the 3.2 GB an R double
+// would need.
 //
-// Las iteraciones del modelo nulo usan una semilla derivada del indice de
-// iteracion (splitmix64), de modo que el resultado no depende del numero de
-// hilos.
+// Null-model iterations use a seed derived from the iteration index
+// (splitmix64), so that the result does not depend on the number of threads.
 
 #include <Rcpp.h>
 #ifdef _OPENMP
@@ -35,7 +34,7 @@ struct NMDist {
 
 typedef XPtr<NMDist> NMPtr;
 
-// ---------------------------------------------------------------- generador
+// ------------------------------------------------------------------ generator
 
 static inline uint64_t splitmix64(uint64_t x) {
   x += 0x9E3779B97F4A7C15ULL;
@@ -61,7 +60,7 @@ static inline int nm_threads(int threads) {
 #endif
 }
 
-// ------------------------------------------------------------- distancias
+// ------------------------------------------------------------------ distances
 
 // [[Rcpp::export(.nm_apsp)]]
 SEXP nm_apsp(IntegerVector p, IntegerVector idx, NumericVector w, int n,
@@ -125,7 +124,7 @@ SEXP nm_apsp(IntegerVector p, IntegerVector idx, NumericVector w, int n,
 
 static NMDist* nm_get(SEXP xp) {
   NMPtr ptr(xp);
-  if (!ptr) stop("El objeto de distancias es un puntero nulo. Se pierde al cerrar R: vuelva a calcularlo con nm_distances() o lealo con nm_read_distances().");
+  if (!ptr) stop("The distance object is a null pointer. It is lost when R closes: recompute it with nm_distances() or load it with nm_read_distances().");
   return ptr.get();
 }
 
@@ -158,7 +157,7 @@ NumericMatrix nm_submatrix(SEXP xp, IntegerVector rows, IntegerVector cols) {
 void nm_write(SEXP xp, std::string path) {
   NMDist* m = nm_get(xp);
   std::ofstream f(path.c_str(), std::ios::binary);
-  if (!f) stop("No se puede escribir en '%s'.", path);
+  if (!f) stop("Cannot write to '%s'.", path);
   const char magic[8] = {'N', 'M', 'D', 'I', 'S', 'T', '0', '1'};
   f.write(magic, 8);
   int32_t n = m->n, dir = m->directed ? 1 : 0;
@@ -169,21 +168,21 @@ void nm_write(SEXP xp, std::string path) {
   f.write(m->metric.data(), len);
   f.write(reinterpret_cast<const char*>(m->d.data()),
           static_cast<std::streamsize>(m->d.size() * sizeof(float)));
-  if (!f) stop("Fallo al escribir la matriz en '%s'.", path);
+  if (!f) stop("Failed to write the matrix to '%s'.", path);
 }
 
 // [[Rcpp::export(.nm_read)]]
 SEXP nm_read(std::string path) {
   std::ifstream f(path.c_str(), std::ios::binary);
-  if (!f) stop("No se puede leer '%s'.", path);
+  if (!f) stop("Cannot read '%s'.", path);
   char magic[8];
   f.read(magic, 8);
-  if (std::string(magic, 8) != "NMDIST01") stop("'%s' no es un archivo de distancias de netmedr.", path);
+  if (std::string(magic, 8) != "NMDIST01") stop("'%s' is not a netmedr distance file.", path);
   int32_t n = 0, dir = 0, len = 0;
   f.read(reinterpret_cast<char*>(&n), sizeof(int32_t));
   f.read(reinterpret_cast<char*>(&dir), sizeof(int32_t));
   f.read(reinterpret_cast<char*>(&len), sizeof(int32_t));
-  if (n <= 0 || len < 0) stop("Cabecera corrupta en '%s'.", path);
+  if (n <= 0 || len < 0) stop("Corrupt header in '%s'.", path);
   std::string metric(len, '\0');
   if (len > 0) f.read(&metric[0], len);
   NMDist* m = new NMDist;
@@ -195,14 +194,14 @@ SEXP nm_read(std::string path) {
          static_cast<std::streamsize>(m->d.size() * sizeof(float)));
   if (!f) {
     delete m;
-    stop("'%s' esta truncado.", path);
+    stop("'%s' is truncated.", path);
   }
   return NMPtr(m, true);
 }
 
-// ------------------------------------------------------------- puntuaciones
+// --------------------------------------------------------------------- scores
 
-// Longitud media del camino minimo de T a S (AMSPL).
+// Average minimum shortest path length from T to S (AMSPL).
 static inline double amspl(const NMDist& m, const std::vector<int>& T,
                            const std::vector<int>& S, bool exclude_self) {
   if (T.empty() || S.empty()) return R_NaN;
@@ -230,7 +229,7 @@ static inline double amspl(const NMDist& m, const std::vector<int>& T,
   return acc / static_cast<double>(counted);
 }
 
-// Distancia media al vecino mas proximo dentro del mismo conjunto.
+// Mean distance to the closest neighbour within the same set.
 static inline double sep_within(const NMDist& m, const std::vector<int>& A) {
   if (A.size() < 2) return R_NaN;
   const int n = m.n;
@@ -263,7 +262,7 @@ static inline double sep_between(const NMDist& m, const std::vector<int>& A,
   return acc;
 }
 
-// Separacion de Menche et al. (2015).
+// Separation of Menche et al. (2015).
 static inline double separation(const NMDist& m, const std::vector<int>& A,
                                 const std::vector<int>& B) {
   if (A.size() < 2 || B.size() < 2) return R_NaN;
@@ -274,11 +273,11 @@ static inline double separation(const NMDist& m, const std::vector<int>& A,
   return sab - (saa + sbb) / 2.0;
 }
 
-// ------------------------------------------------------------ modelo nulo
+// ----------------------------------------------------------------- null model
 
-// Extrae un conjunto aleatorio respetando el grupo (bucket) de cada nodo.
-// T y S se extraen de forma independiente, como en NetMedPy: cada conjunto
-// es sin reemplazo, pero pueden solaparse entre si.
+// Draws a random set honouring each node's bucket. T and S are drawn
+// independently, as in NetMedPy: each set is without replacement, but the two
+// may overlap each other.
 static inline void sample_set(const std::vector<int>& S,
                               const std::vector<int>& bucket_of,
                               const std::vector<std::vector<int> >& buckets,
@@ -308,26 +307,26 @@ static inline void sample_set(const std::vector<int>& S,
   for (size_t i = 0; i < out.size(); i++) used[out[i]] = 0;
 }
 
-// Comprueba que todos los indices estan en rango. Sin esto, un indice de base
-// 1 que llegue desde R leeria memoria fuera de la matriz y devolveria
-// distancias sin sentido en lugar de fallar.
+// Checks that every index is in range. Without this, a 1-based index arriving
+// from R would read memory past the matrix and return meaningless distances
+// instead of failing.
 static void validate_indices(const std::vector<int>& nodes,
                              const std::vector<int>& bof,
                              const std::vector<std::vector<int> >& bk, int n) {
   for (size_t i = 0; i < nodes.size(); i++)
     if (nodes[i] < 0 || nodes[i] >= n)
-      stop("Indice de nodo fuera de rango (%d con %d nodos).", nodes[i], n);
+      stop("Node index out of range (%d with %d nodes).", nodes[i], n);
   if (static_cast<int>(bof.size()) != n)
-    stop("`bucket_of` tiene %d entradas y la red %d nodos.",
+    stop("`bucket_of` has %d entries and the network %d nodes.",
          static_cast<int>(bof.size()), n);
   for (size_t i = 0; i < bof.size(); i++)
     if (bof[i] < 0 || bof[i] >= static_cast<int>(bk.size()))
-      stop("Indice de grupo fuera de rango (%d con %d grupos).",
+      stop("Group index out of range (%d with %d groups).",
            bof[i], static_cast<int>(bk.size()));
   for (size_t b = 0; b < bk.size(); b++)
     for (size_t k = 0; k < bk[b].size(); k++)
       if (bk[b][k] < 0 || bk[b][k] >= n)
-        stop("El modelo nulo contiene un indice de nodo fuera de rango (%d con %d nodos).",
+        stop("The null model holds a node index out of range (%d with %d nodes).",
              bk[b][k], n);
 }
 
@@ -354,7 +353,7 @@ double nm_separation(SEXP xp, IntegerVector A, IntegerVector B) {
   return separation(*m, a, b);
 }
 
-// score: 0 = proximidad asimetrica, 1 = proximidad simetrica, 2 = separacion
+// score: 0 = asymmetric proximity, 1 = symmetric proximity, 2 = separation
 // [[Rcpp::export(.nm_null_dist)]]
 List nm_null_dist(SEXP xp, IntegerVector T, IntegerVector S,
                   IntegerVector bucket_of, List buckets, int n_iter,
@@ -408,7 +407,7 @@ List nm_null_dist(SEXP xp, IntegerVector T, IntegerVector S,
 
 // ------------------------------------------------------------------- LCC
 
-// Tamano de la mayor componente conexa del subgrafo inducido por `nodes`.
+// Size of the largest connected component of the subgraph induced by `nodes`.
 static inline int lcc_size(const int* pp, const int* jj, int n,
                            const std::vector<int>& nodes,
                            std::vector<char>& inset, std::vector<char>& seen,
@@ -496,15 +495,14 @@ bool nm_has_openmp() {
 #endif
 }
 
-// ------------------------------------------------- metricas de difusion
+// ---------------------------------------------------------- diffusion metrics
 //
-// NetMedPy calcula estas metricas invirtiendo o exponenciando matrices
-// densas, lo que para 18.600 nodos exige 2,6 GB y del orden de 6e12
-// operaciones. Aqui se usan metodos iterativos y espectrales sobre la matriz
-// dispersa, con el mismo resultado hasta la tolerancia pedida.
+// NetMedPy computes these metrics by inverting or exponentiating dense
+// matrices, which for 18,600 nodes demands 2.6 GB and some 6e12 operations.
+// Here iterative and spectral methods on the sparse matrix are used instead,
+// with the same result to the requested tolerance.
 
-// Producto de la matriz de adyacencia por un vector, para la iteracion de
-// Lanczos que se ejecuta desde R.
+// Adjacency matrix times a vector, for the Lanczos iteration driven from R.
 // [[Rcpp::export(.nm_spmv)]]
 NumericVector nm_spmv(IntegerVector p, IntegerVector idx, NumericVector w,
                       NumericVector x, bool weighted) {
@@ -524,7 +522,7 @@ NumericVector nm_spmv(IntegerVector p, IntegerVector idx, NumericVector w,
   return out;
 }
 
-// Suma de los pesos incidentes en cada nodo (grado, o fuerza si hay pesos).
+// Sum of the weights incident on each node (degree, or strength when weighted).
 static std::vector<double> node_strength(const int* pp, const double* ww,
                                          int n, bool weighted) {
   std::vector<double> s(n, 0.0);
@@ -536,16 +534,16 @@ static std::vector<double> node_strength(const int* pp, const double* ww,
   return s;
 }
 
-// Paseo aleatorio con reinicio. La fila s guarda el vector estacionario
-// personalizado en s, es decir la masa de probabilidad que recibe cada nodo
-// cuando el paseo reinicia siempre en s. Se resuelve por iteracion de punto
-// fijo en vez de invertir la matriz: converge a razon (1 - restart) por paso.
+// Random walk with restart. Row s holds the stationary vector personalised at
+// s, that is the probability mass each node receives when the walk always
+// restarts at s. Solved by fixed-point iteration rather than by inverting the
+// matrix: it converges at a rate of (1 - restart) per step.
 // [[Rcpp::export(.nm_rwr)]]
 List nm_rwr(IntegerVector p, IntegerVector idx, NumericVector w, int n,
             bool weighted, double restart, double tol, int max_iter,
             int threads) {
   if (restart <= 0.0 || restart >= 1.0)
-    stop("`restart` debe estar entre 0 y 1 (sin incluirlos).");
+    stop("`restart` must lie strictly between 0 and 1.");
   NMDist* m = new NMDist;
   m->n = n;
   m->directed = false;
@@ -606,14 +604,13 @@ List nm_rwr(IntegerVector p, IntegerVector idx, NumericVector w, int n,
                       _["unconverged"] = unconverged);
 }
 
-// Paseo aleatorio sesgado: divide cada entrada por la fuerza del nodo de
-// destino y vuelve a normalizar la fila, de modo que penaliza a los nodos muy
-// conectados.
+// Biased random walk: divides each entry by the strength of the destination
+// node and renormalises the row, which penalises highly connected nodes.
 // [[Rcpp::export(.nm_bias_rows)]]
 void nm_bias_rows(SEXP xp, NumericVector strength, int threads) {
   NMDist* m = nm_get(xp);
   const int n = m->n;
-  if (strength.size() != n) stop("`strength` no tiene un valor por nodo.");
+  if (strength.size() != n) stop("`strength` does not hold one value per node.");
   std::vector<double> inv(n, 1.0);
   for (int u = 0; u < n; u++) inv[u] = (strength[u] > 0.0) ? 1.0 / strength[u] : 1.0;
   float* base = m->d.data();
@@ -637,16 +634,15 @@ void nm_bias_rows(SEXP xp, NumericVector strength, int threads) {
   m->metric = "biased_random_walk";
 }
 
-// Comunicabilidad exacta a partir de su desarrollo espectral:
+// Exact communicability from its spectral expansion:
 //   exp(A) = sum_k exp(lambda_k) v_k v_k^T
-// Los pesos llegan ya divididos por exp(lambda_1), lo que evita el
-// desbordamiento sin alterar el resultado: la constante aditiva que eso
-// introduce en el logaritmo se cancela al normalizar entre el minimo y el
-// maximo.
+// The weights arrive already divided by exp(lambda_1), which avoids overflow
+// without altering the result: the additive constant that introduces in the
+// logarithm cancels out in the min-max normalisation.
 // [[Rcpp::export(.nm_comm_spectral)]]
 SEXP nm_comm_spectral(NumericMatrix vectors, NumericVector weights, int threads) {
   const int n = vectors.nrow(), k = vectors.ncol();
-  if (weights.size() != k) stop("Hay %d vectores y %d pesos.", k, weights.size());
+  if (weights.size() != k) stop("There are %d vectors and %d weights.", k, weights.size());
   NMDist* m = new NMDist;
   m->n = n;
   m->directed = false;
@@ -671,10 +667,10 @@ SEXP nm_comm_spectral(NumericMatrix vectors, NumericVector weights, int threads)
   return NMPtr(m, true);
 }
 
-// Comunicabilidad sobre la adyacencia normalizada por el grado. Su radio
-// espectral es 1, de modo que la serie de Taylor converge en pocos terminos y
-// todos los autovalores contribuyen: a diferencia de la version cruda, no
-// degenera en un producto de centralidades.
+// Communicability over the degree-normalized adjacency. Its spectral radius is
+// 1, so the Taylor series converges in few terms and every eigenvalue
+// contributes: unlike the raw version, it does not degenerate into a product of
+// centralities.
 // [[Rcpp::export(.nm_comm_norm)]]
 List nm_comm_norm(IntegerVector p, IntegerVector idx, NumericVector w, int n,
                   bool weighted, double tol, int max_terms, int threads) {
@@ -736,11 +732,11 @@ List nm_comm_norm(IntegerVector p, IntegerVector idx, NumericVector w, int n,
   return List::create(_["ptr"] = NMPtr(m, true), _["terms"] = worst);
 }
 
-// Convierte una matriz de cercania en una de distancia:
+// Turns a closeness matrix into a distance matrix:
 //   D = 1 - (log C - min log C) / (max log C - min log C)
-// Es la transformacion que usa NetMedPy. Las entradas nulas, cuyo logaritmo no
-// es finito, reciben la distancia maxima en lugar de propagar un infinito que
-// dejaria toda la matriz en NaN.
+// The transformation NetMedPy uses. Zero entries, whose logarithm is not
+// finite, are given the maximum distance rather than propagating an infinity
+// that would leave the whole matrix as NaN.
 // [[Rcpp::export(.nm_log_minmax)]]
 List nm_log_minmax(SEXP xp, int threads) {
   NMDist* m = nm_get(xp);
@@ -764,7 +760,7 @@ List nm_log_minmax(SEXP xp, int threads) {
   }
   const double range = hi - lo;
   if (!R_FINITE(range) || range <= 0.0)
-    stop("Todas las cercanias son iguales o no finitas: no se puede normalizar.");
+    stop("Every closeness is equal or non-finite: cannot normalise.");
   long long floored = 0;
 #ifdef _OPENMP
 #pragma omp parallel for num_threads(nt) reduction(+ : floored) schedule(static)
@@ -775,8 +771,8 @@ List nm_log_minmax(SEXP xp, int threads) {
       d[k] = 1.0f;
       floored++;
     } else {
-      // Se acota a [0, 1]: el redondeo a float puede sacar del intervalo por
-      // unos pocos 1e-9 a las entradas que tocan el minimo o el maximo.
+      // Clamped to [0, 1]: rounding to float can push the entries that touch
+      // the minimum or the maximum a few 1e-9 outside the interval.
       double v = 1.0 - (static_cast<double>(l) - lo) / range;
       if (v < 0.0) v = 0.0;
       if (v > 1.0) v = 1.0;

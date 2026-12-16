@@ -3,25 +3,25 @@
 \name{nm_write_distances}
 \alias{nm_write_distances}
 \alias{nm_read_distances}
-\title{Guarda y recupera una matriz de distancias}
+\title{Save and restore a distance matrix}
 \usage{
 nm_write_distances(dist, path)
 
 nm_read_distances(path)
 }
 \arguments{
-\item{dist}{Un objeto `nm_dist`.}
+\item{dist}{An `nm_dist` object.}
 
-\item{path}{Ruta del archivo.}
+\item{path}{File path.}
 }
 \value{
-`nm_write_distances` devuelve `path` de forma invisible.
-  `nm_read_distances` devuelve un objeto `nm_dist`.
+`nm_write_distances` returns `path` invisibly.
+  `nm_read_distances` returns an `nm_dist` object.
 }
 \description{
-El objeto `nm_dist` vive en memoria de C++ y se pierde al cerrar R. Estas
-funciones lo escriben en un archivo binario y lo recuperan, de modo que el
-calculo de distancias se hace una sola vez.
+An `nm_dist` object lives in C++ memory and is lost when R closes. These
+functions write it to a binary file and read it back, so that the distances
+are computed only once.
 }
 \examples{
 g <- igraph::make_ring(8)

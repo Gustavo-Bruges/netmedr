@@ -2,21 +2,21 @@
 % Please edit documentation in R/lcc.R
 \name{nm_lcc}
 \alias{nm_lcc}
-\title{Mayor componente conexa inducida por un conjunto de nodos}
+\title{Largest connected component induced by a node set}
 \usage{
 nm_lcc(graph, nodes)
 }
 \arguments{
-\item{graph}{Un grafo de igraph.}
+\item{graph}{An igraph graph.}
 
-\item{nodes}{Nombres de los nodos del conjunto.}
+\item{nodes}{Names of the nodes in the set.}
 }
 \value{
-Un grafo de igraph.
+An igraph graph.
 }
 \description{
-Extrae el subgrafo que forman los nodos indicados y devuelve su mayor
-componente conexa, es decir el modulo de enfermedad en el sentido de
+Extracts the subgraph spanned by the given nodes and returns its largest
+connected component, that is the disease module in the sense of
 Menche et al. (2015).
 }
 \examples{

@@ -2,19 +2,20 @@
 % Please edit documentation in R/scores.R
 \name{nm_largest_component}
 \alias{nm_largest_component}
-\title{Mayor componente conexa de una red}
+\title{Largest connected component of a network}
 \usage{
 nm_largest_component(graph)
 }
 \arguments{
-\item{graph}{Un grafo de igraph.}
+\item{graph}{An igraph graph.}
 }
 \value{
-Un grafo de igraph con la mayor componente conexa.
+An igraph graph holding the largest connected component.
 }
 \description{
-La proximidad y la separacion no estan definidas entre nodos que no se
-alcanzan. Lo habitual es restringir el analisis a la mayor componente conexa.
+Proximity and separation are undefined between nodes that cannot reach each
+other. The usual practice is to restrict the analysis to the largest
+connected component.
 }
 \examples{
 g <- igraph::disjoint_union(igraph::make_ring(10), igraph::make_ring(3))

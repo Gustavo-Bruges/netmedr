@@ -2,7 +2,7 @@
 % Please edit documentation in R/screening.R
 \name{nm_screening}
 \alias{nm_screening}
-\title{Cribado de muchos pares de conjuntos}
+\title{Screening of many set pairs}
 \usage{
 nm_screening(
   graph,
@@ -23,58 +23,58 @@ nm_screening(
 )
 }
 \arguments{
-\item{graph}{Un grafo de igraph.}
+\item{graph}{An igraph graph.}
 
-\item{dist}{Matriz de distancias de [nm_distances()].}
+\item{dist}{Distance matrix from [nm_distances()].}
 
-\item{targets}{Lista con nombre de conjuntos de nodos (por ejemplo, dianas de
-cada farmaco).}
+\item{targets}{Named list of node sets (for instance, the targets of each
+drug).}
 
-\item{sources}{Lista con nombre de conjuntos de nodos (por ejemplo, genes de
-cada enfermedad).}
+\item{sources}{Named list of node sets (for instance, the genes of each
+disease).}
 
-\item{score}{`"proximity"` o `"separation"`.}
+\item{score}{`"proximity"` or `"separation"`.}
 
-\item{null_model}{Nombre del modelo nulo o un objeto de [nm_null_model()]. Se
-construye una sola vez y se reutiliza en todos los pares.}
+\item{null_model}{Name of the null model, or an object from
+[nm_null_model()]. It is built once and reused across every pair.}
 
-\item{n_iter}{Numero de conjuntos aleatorios por par.}
+\item{n_iter}{Number of random sets per pair.}
 
-\item{bin_size}{Nodos minimos por grupo, si `null_model` es un nombre.}
+\item{bin_size}{Minimum nodes per group, when `null_model` is a name.}
 
-\item{symmetric}{Si es `TRUE`, promedia las dos direcciones de la proximidad.}
+\item{symmetric}{If `TRUE`, averages both directions of proximity.}
 
-\item{exclude_self}{Si es `TRUE`, excluye los pares de un nodo consigo mismo.}
+\item{exclude_self}{If `TRUE`, excludes the pairs of a node with itself.}
 
-\item{pseudocount}{Si es `TRUE`, el valor p lleva la correccion `+1`.}
+\item{pseudocount}{If `TRUE`, the p-value carries the `+1` correction.}
 
-\item{p_adjust}{Metodo de [stats::p.adjust()]; `"none"` lo desactiva.}
+\item{p_adjust}{Method from [stats::p.adjust()]; `"none"` disables it.}
 
-\item{seed}{Semilla entera; si es `NULL` se toma del generador de R. Cada par
-recibe una semilla derivada de ella, de modo que el resultado no depende
-del orden ni del numero de hilos.}
+\item{seed}{Integer seed; if `NULL` it is drawn from R's generator. Each pair
+gets a seed derived from it, so the result depends on neither the order nor
+the number of threads.}
 
-\item{threads}{Numero de hilos. Vea [nm_threads()].}
+\item{threads}{Number of threads. See [nm_threads()].}
 
-\item{verbose}{Si es `TRUE`, muestra el avance.}
+\item{verbose}{If `TRUE`, reports progress.}
 }
 \value{
-Un `data.frame` con una fila por par: nombres, tamanos de conjunto,
-  cuantos nodos comparten los dos conjuntos (`n_overlap`), el valor
-  observado, la media y la desviacion del nulo, z, los valores p y el valor p
-  ajustado. Un `n_overlap` alto con `exclude_self = FALSE` indica que la
-  puntuacion la dominan pares a distancia 0.
+A `data.frame` with one row per pair: names, set sizes, how many
+  nodes the two sets share (`n_overlap`), the observed value, the mean and
+  standard deviation of the null, z, the p-values and the adjusted p-value. A
+  high `n_overlap` with `exclude_self = FALSE` means the score is dominated
+  by pairs at distance 0.
 }
 \description{
-Calcula la proximidad o la separacion entre cada par formado por un elemento
-de `targets` y uno de `sources`, y corrige los valores p por comparaciones
-multiples. Es la funcion pensada para el cribado masivo: miles de pares de
-farmaco y enfermedad sobre una matriz de distancias calculada una sola vez.
+Computes proximity or separation between every pair formed by one element of
+`targets` and one of `sources`, and corrects the p-values for multiple
+comparisons. This is the function meant for large-scale screening: thousands
+of drug-disease pairs over a distance matrix computed once.
 }
 \details{
-La correccion por comparaciones multiples no aparece en NetMedPy, que
-devuelve los valores p sin ajustar. Con cientos o miles de pares, ese ajuste
-cambia que resultados se consideran significativos.
+The multiple-comparison correction is absent from NetMedPy, which returns
+unadjusted p-values. With hundreds or thousands of pairs, that adjustment
+changes which results count as significant.
 }
 \examples{
 set.seed(1)
@@ -83,9 +83,9 @@ igraph::V(g)$name <- paste0("n", 1:300)
 g <- nm_largest_component(g)
 d <- nm_distances(g, threads = 1)
 nm_screening(g, d,
-             targets = list(f1 = igraph::V(g)$name[1:5],
-                            f2 = igraph::V(g)$name[6:10]),
-             sources = list(e1 = igraph::V(g)$name[20:40],
-                            e2 = igraph::V(g)$name[50:70]),
+             targets = list(d1 = igraph::V(g)$name[1:5],
+                            d2 = igraph::V(g)$name[6:10]),
+             sources = list(s1 = igraph::V(g)$name[20:40],
+                            s2 = igraph::V(g)$name[50:70]),
              n_iter = 100, bin_size = 20, threads = 1)
 }

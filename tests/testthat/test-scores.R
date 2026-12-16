@@ -1,5 +1,5 @@
-# Implementaciones de referencia escritas solo con R, para contrastar el
-# nucleo en C++ con las formulas publicadas.
+# Reference implementations written in plain R, to check the C++ core against
+# the published formulas.
 ref_amspl <- function(m, tset, sset, exclude_self = FALSE) {
   mean(vapply(tset, function(t) {
     s <- if (exclude_self) setdiff(sset, t) else sset
@@ -22,7 +22,7 @@ make_graph <- function(n = 200, p = 0.04, seed = 11) {
   nm_largest_component(g)
 }
 
-test_that("AMSPL coincide con la formula publicada", {
+test_that("AMSPL agrees with the published formula", {
   g <- make_graph()
   d <- nm_distances(g, threads = 1)
   m <- as.matrix(d)
@@ -32,7 +32,7 @@ test_that("AMSPL coincide con la formula publicada", {
   expect_equal(nm_amspl(d, tset, sset), ref_amspl(m, tset, sset))
 })
 
-test_that("exclude_self cambia el resultado solo si los conjuntos se solapan", {
+test_that("exclude_self changes the result only when the sets overlap", {
   g <- make_graph()
   d <- nm_distances(g, threads = 1)
   m <- as.matrix(d)
@@ -46,7 +46,7 @@ test_that("exclude_self cambia el resultado solo si los conjuntos se solapan", {
                nm_amspl(d, disjoint_t, disjoint_s, exclude_self = TRUE))
 })
 
-test_that("la separacion coincide con la formula de Menche", {
+test_that("separation agrees with the Menche formula", {
   g <- make_graph()
   d <- nm_distances(g, threads = 1)
   m <- as.matrix(d)
@@ -56,14 +56,14 @@ test_that("la separacion coincide con la formula de Menche", {
                ref_separation(m, a, b))
 })
 
-test_that("la separacion de un conjunto consigo mismo es negativa", {
+test_that("the separation of a set from itself is negative", {
   g <- make_graph()
   d <- nm_distances(g, threads = 1)
   a <- igraph::V(g)$name[1:20]
   expect_lt(nm_separation(g, d, a, a, significance = FALSE), 1e-8)
 })
 
-test_that("el resultado no depende del numero de hilos", {
+test_that("the result does not depend on the number of threads", {
   g <- make_graph()
   d <- nm_distances(g, threads = 1)
   nodes <- igraph::V(g)$name
@@ -76,7 +76,7 @@ test_that("el resultado no depende del numero de hilos", {
   expect_identical(r1$z, r2$z)
 })
 
-test_that("set.seed reproduce el resultado y semillas distintas lo cambian", {
+test_that("set.seed reproduces the result and different seeds change it", {
   g <- make_graph()
   d <- nm_distances(g, threads = 1)
   nodes <- igraph::V(g)$name
@@ -92,7 +92,7 @@ test_that("set.seed reproduce el resultado y semillas distintas lo cambian", {
   expect_false(identical(a$null, c2$null))
 })
 
-test_that("la proximidad simetrica promedia las dos direcciones", {
+test_that("symmetric proximity averages both directions", {
   m <- matrix(c(0, 1, 4, 3,
                 1, 0, 2, 5,
                 4, 2, 0, 1,
@@ -103,7 +103,7 @@ test_that("la proximidad simetrica promedia las dos direcciones", {
   expect_equal(nm_amspl(d, c("C", "D"), c("A", "B")), mean(c(2, 3)))
 })
 
-test_that("el valor p nunca es cero con la correccion mas uno", {
+test_that("the p-value is never zero with the plus-one correction", {
   g <- make_graph()
   d <- nm_distances(g, threads = 1)
   nodes <- igraph::V(g)$name
@@ -118,30 +118,30 @@ test_that("el valor p nunca es cero con la correccion mas uno", {
   expect_equal(r0$p_value, 0)
 })
 
-test_that("se avisa cuando los dos conjuntos se solapan", {
-  # El caso de la vitamina D: muchas dianas son a la vez genes de la
-  # enfermedad, asi que la AMSPL cuenta sobre todo pares a distancia 0.
+test_that("a warning is raised when the two sets overlap", {
+  # The vitamin D case: many targets are disease genes as well, so the AMSPL
+  # mostly counts pairs at distance 0.
   g <- make_graph()
   d <- nm_distances(g, threads = 1)
   nodes <- igraph::V(g)$name
   expect_warning(
     r <- nm_proximity(g, d, nodes[1:5], nodes[1:30], n_iter = 50, bin_size = 20,
                       seed = 1, threads = 1),
-    "estan tambien en")
+    "are also in")
   expect_equal(r$n_overlap, 5L)
   expect_silent(
     nm_proximity(g, d, nodes[1:5], nodes[40:70], n_iter = 50, bin_size = 20,
                  seed = 1, threads = 1))
-  # Sin solapamiento no hay aviso ni correccion que aplicar.
+  # With no overlap there is no warning and nothing to correct.
   r2 <- nm_proximity(g, d, nodes[1:5], nodes[40:70], n_iter = 50,
                      bin_size = 20, seed = 1, threads = 1)
   expect_equal(r2$n_overlap, 0L)
 })
 
-test_that("dos conjuntos contiguos estan mas cerca que los aleatorios", {
-  # En un anillo largo, dos tramos contiguos distan unos pocos saltos, mientras
-  # que conjuntos aleatorios del mismo tamano y grado se reparten por todo el
-  # anillo. El valor de z debe ser muy negativo.
+test_that("two contiguous sets are closer than random ones", {
+  # On a long ring, two contiguous stretches lie a few hops apart, while random
+  # sets of the same size and degree spread around the whole ring. The z score
+  # should be strongly negative.
   g <- igraph::make_ring(400)
   igraph::V(g)$name <- paste0("n", seq_len(400))
   d <- nm_distances(g, threads = 1)
@@ -153,9 +153,9 @@ test_that("dos conjuntos contiguos estan mas cerca que los aleatorios", {
   expect_equal(r$p_value, 1 / 301)
 })
 
-test_that("dos conjuntos dispersos no se distinguen del azar", {
-  # Control negativo: nodos tomados al azar del anillo deben dar un valor p
-  # alto, porque el conjunto observado es uno mas de la distribucion nula.
+test_that("two dispersed sets are indistinguishable from chance", {
+  # Negative control: nodes drawn at random from the ring should give a high
+  # p-value, because the observed set is just one more draw from the null.
   g <- igraph::make_ring(400)
   igraph::V(g)$name <- paste0("n", seq_len(400))
   d <- nm_distances(g, threads = 1)
@@ -168,10 +168,10 @@ test_that("dos conjuntos dispersos no se distinguen del azar", {
   expect_lt(abs(r$z), 2.5)
 })
 
-test_that("los valores del nulo caen dentro del rango de distancias reales", {
-  # Prueba de regresion: los grupos del modelo nulo se pasan a C++ en base 0.
-  # Si se pasaran en base 1, el nucleo leeria fuera de la matriz y devolveria
-  # valores imposibles, como distancias negativas.
+test_that("the null values fall within the range of real distances", {
+  # Regression test: the null-model groups are passed to C++ 0-based. Were they
+  # passed 1-based, the kernel would read past the matrix and return impossible
+  # values, such as negative distances.
   g <- make_graph(250, 0.04, seed = 31)
   d <- nm_distances(g, threads = 1)
   nodes <- igraph::V(g)$name
@@ -189,9 +189,9 @@ test_that("los valores del nulo caen dentro del rango de distancias reales", {
   expect_true(all(abs(s$null) <= max_d))
 })
 
-test_that("el nulo muestrea los nodos que indica el modelo", {
-  # Con un modelo que fija cada nodo a si mismo, el nulo debe reproducir
-  # exactamente el valor observado.
+test_that("the null samples the nodes the model specifies", {
+  # With a model that maps each node to itself, the null must reproduce the
+  # observed value exactly.
   g <- make_graph(120, 0.06, seed = 32)
   d <- nm_distances(g, threads = 1)
   nodes <- igraph::V(g)$name
@@ -203,23 +203,23 @@ test_that("el nulo muestrea los nodos que indica el modelo", {
   expect_true(is.na(r$z))
 })
 
-test_that("se avisa de las redes inconexas", {
+test_that("disconnected networks raise a warning", {
   g <- igraph::disjoint_union(igraph::sample_gnp(40, 0.2), igraph::sample_gnp(40, 0.2))
   igraph::V(g)$name <- paste0("n", seq_len(80))
   d <- nm_distances(g, threads = 1)
   expect_warning(
     nm_proximity(g, d, paste0("n", 1:5), paste0("n", 10:20), n_iter = 20,
                  bin_size = 10, threads = 1),
-    "componentes conexas")
+    "connected components")
 })
 
-test_that("se rechazan los argumentos invalidos", {
+test_that("invalid arguments are rejected", {
   g <- make_graph()
   d <- nm_distances(g, threads = 1)
   nodes <- igraph::V(g)$name
   expect_error(nm_proximity(g, d, nodes[1:5], nodes[10:20], n_iter = 0, threads = 1),
                "n_iter")
-  expect_error(nm_proximity(g, "no es dist", nodes[1:5], nodes[10:20]), "nm_distances")
+  expect_error(nm_proximity(g, "not a dist", nodes[1:5], nodes[10:20]), "nm_distances")
   expect_error(nm_separation(g, d, nodes[1], nodes[2], significance = FALSE),
-               "al menos 2 nodos")
+               "at least 2 nodes")
 })

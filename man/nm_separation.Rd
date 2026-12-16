@@ -2,7 +2,7 @@
 % Please edit documentation in R/scores.R
 \name{nm_separation}
 \alias{nm_separation}
-\title{Separacion entre dos conjuntos de nodos}
+\title{Separation between two node sets}
 \usage{
 nm_separation(
   graph,
@@ -19,41 +19,41 @@ nm_separation(
 )
 }
 \arguments{
-\item{graph}{Un grafo de igraph.}
+\item{graph}{An igraph graph.}
 
-\item{dist}{Matriz de distancias de [nm_distances()].}
+\item{dist}{Distance matrix from [nm_distances()].}
 
-\item{set_a}{Primer conjunto de nodos.}
+\item{set_a}{First node set.}
 
-\item{set_b}{Segundo conjunto de nodos.}
+\item{set_b}{Second node set.}
 
-\item{significance}{Si es `FALSE`, devuelve solo el valor observado y no
-ejecuta el modelo nulo.}
+\item{significance}{If `FALSE`, returns only the observed value and does not
+run the null model.}
 
-\item{null_model}{Nombre del modelo nulo o un objeto de [nm_null_model()].
-Construir el modelo una sola vez y reutilizarlo ahorra tiempo.}
+\item{null_model}{Name of the null model, or an object from
+[nm_null_model()]. Building the model once and reusing it saves time.}
 
-\item{n_iter}{Numero de conjuntos aleatorios.}
+\item{n_iter}{Number of random sets.}
 
-\item{bin_size}{Nodos minimos por grupo, si `null_model` es un nombre.}
+\item{bin_size}{Minimum nodes per group, when `null_model` is a name.}
 
-\item{pseudocount}{Si es `TRUE`, el valor p lleva la correccion `+1`, de modo
-que nunca vale exactamente 0. Con `FALSE` se reproduce NetMedPy.}
+\item{pseudocount}{If `TRUE`, the p-value carries the `+1` correction, so
+that it is never exactly 0. `FALSE` reproduces NetMedPy.}
 
-\item{seed}{Semilla entera. Si es `NULL`, se toma del generador de R, de modo
-que `set.seed()` basta para reproducir el resultado. El resultado no
-depende del numero de hilos.}
+\item{seed}{Integer seed. If `NULL` it is drawn from R's generator, so that
+`set.seed()` is enough to reproduce the result. The result does not depend
+on the number of threads.}
 
-\item{threads}{Numero de hilos. Vea [nm_threads()].}
+\item{threads}{Number of threads. See [nm_threads()].}
 }
 \value{
-Un objeto `nm_result`, o un numero si `significance = FALSE`.
+An `nm_result` object, or a number when `significance = FALSE`.
 }
 \description{
-Compara la distancia media entre los dos conjuntos con la distancia media
-dentro de cada uno, segun Menche et al. (2015). Un valor negativo indica
-vecindarios solapados, lo que en dos enfermedades sugiere similitud
-patobiologica.
+Compares the mean distance between the two sets against the mean distance
+within each of them, after Menche et al. (2015). A negative value means
+overlapping neighbourhoods, which for two diseases suggests shared
+pathobiology.
 }
 \examples{
 set.seed(1)

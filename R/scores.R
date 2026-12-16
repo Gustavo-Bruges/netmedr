@@ -1,4 +1,4 @@
-# Estadisticos comunes a proximidad, separacion y LCC.
+# Statistics shared by proximity, separation and LCC.
 .nm_stats <- function(observed, null, tail = c("lower", "upper"),
                       pseudocount = TRUE) {
   tail <- match.arg(tail)
@@ -28,20 +28,20 @@
 #' @exportS3Method base::print
 print.nm_result <- function(x, ...) {
   cat("<nm_result>", x$score, "\n")
-  cat(sprintf("  observado = %.4f   nulo = %.4f +/- %.4f\n", x$observed, x$mu, x$sigma))
-  cat(sprintf("  z = %.3f   p (una cola) = %.4g   p (dos colas) = %.4g   iteraciones = %d\n",
+  cat(sprintf("  observed = %.4f   null = %.4f +/- %.4f\n", x$observed, x$mu, x$sigma))
+  cat(sprintf("  z = %.3f   p (one-sided) = %.4g   p (two-sided) = %.4g   iterations = %d\n",
               x$z, x$p_value, x$p_value_two_sided, x$n_iter))
   if (!is.null(x$n_targets))
-    cat(sprintf("  nodos: %d frente a %d\n", x$n_targets, x$n_sources))
+    cat(sprintf("  nodes: %d against %d\n", x$n_targets, x$n_sources))
   if (!is.null(x$n_overlap) && x$n_overlap > 0)
-    cat("  AVISO:", x$n_overlap, "nodos estan en ambos conjuntos y aportan",
-        "distancia 0. Repita con `exclude_self = TRUE`.\n")
+    cat("  WARNING:", x$n_overlap, "nodes are in both sets and contribute a",
+        "distance of 0. Repeat with `exclude_self = TRUE`.\n")
   if (!is.null(x$duplicates) && x$duplicates > 0)
-    cat("  AVISO:", x$duplicates, "extracciones repetidas por grupos agotados.",
-        "Suba `bin_size`.\n")
+    cat("  WARNING:", x$duplicates, "repeated draws from exhausted groups.",
+        "Raise `bin_size`.\n")
   if (x$n_finite < x$n_iter)
-    cat("  AVISO:", x$n_iter - x$n_finite, "iteraciones no finitas (red inconexa),",
-        "excluidas del calculo.\n")
+    cat("  WARNING:", x$n_iter - x$n_finite, "non-finite iterations (disconnected",
+        "network), excluded from the statistics.\n")
   invisible(x)
 }
 
@@ -59,19 +59,21 @@ as.data.frame.nm_result <- function(x, ...) {
 
 .nm_warn_disconnected <- function(graph) {
   if (igraph::count_components(graph) > 1L)
-    warning("La red tiene varias componentes conexas, asi que hay pares a distancia infinita. ",
-            "Esas iteraciones se excluyen del nulo. Considere nm_largest_component().",
+    warning("The network has several connected components, so some pairs are at ",
+            "infinite distance. Those iterations are excluded from the null. ",
+            "Consider nm_largest_component().",
             call. = FALSE)
   invisible(NULL)
 }
 
-#' Mayor componente conexa de una red
+#' Largest connected component of a network
 #'
-#' La proximidad y la separacion no estan definidas entre nodos que no se
-#' alcanzan. Lo habitual es restringir el analisis a la mayor componente conexa.
+#' Proximity and separation are undefined between nodes that cannot reach each
+#' other. The usual practice is to restrict the analysis to the largest
+#' connected component.
 #'
-#' @param graph Un grafo de igraph.
-#' @return Un grafo de igraph con la mayor componente conexa.
+#' @param graph An igraph graph.
+#' @return An igraph graph holding the largest connected component.
 #' @examples
 #' g <- igraph::disjoint_union(igraph::make_ring(10), igraph::make_ring(3))
 #' igraph::vcount(nm_largest_component(g))
@@ -82,36 +84,36 @@ nm_largest_component <- function(graph) {
   igraph::induced_subgraph(graph, keep)
 }
 
-#' Proximidad entre dos conjuntos de nodos
+#' Proximity between two node sets
 #'
-#' Calcula la longitud media del camino minimo (AMSPL) desde cada nodo de
-#' `targets` hasta el nodo mas proximo de `sources`, y la contrasta con un
-#' modelo nulo que conserva el grado. Un valor de z muy negativo indica que los
-#' dos conjuntos estan mas cerca de lo esperado por azar.
+#' Computes the average minimum shortest path length (AMSPL) from each node of
+#' `targets` to the closest node of `sources`, and compares it against a
+#' degree-preserving null model. A strongly negative z score means the two sets
+#' are closer than expected by chance.
 #'
-#' Sigue a Guney et al. (2016). La version simetrica promedia las dos
-#' direcciones, util porque la medida original no es simetrica.
+#' Follows Guney et al. (2016). The symmetric version averages both directions,
+#' which is useful because the original measure is not symmetric.
 #'
-#' @param graph Un grafo de igraph.
-#' @param dist Matriz de distancias de [nm_distances()].
-#' @param targets Nodos de partida (en farmacologia, las dianas del farmaco).
-#' @param sources Nodos de destino (en farmacologia, los genes de la enfermedad).
-#' @param null_model Nombre del modelo nulo o un objeto de [nm_null_model()].
-#'   Construir el modelo una sola vez y reutilizarlo ahorra tiempo.
-#' @param n_iter Numero de conjuntos aleatorios.
-#' @param bin_size Nodos minimos por grupo, si `null_model` es un nombre.
-#' @param symmetric Si es `TRUE`, promedia las dos direcciones.
-#' @param exclude_self Si es `TRUE`, excluye los pares de un nodo consigo mismo.
-#'   El valor por defecto `FALSE` reproduce NetMedPy; con conjuntos que se
-#'   solapan, esos ceros reducen artificialmente la distancia.
-#' @param pseudocount Si es `TRUE`, el valor p lleva la correccion `+1`, de modo
-#'   que nunca vale exactamente 0. Con `FALSE` se reproduce NetMedPy.
-#' @param seed Semilla entera. Si es `NULL`, se toma del generador de R, de modo
-#'   que `set.seed()` basta para reproducir el resultado. El resultado no
-#'   depende del numero de hilos.
-#' @param threads Numero de hilos. Vea [nm_threads()].
+#' @param graph An igraph graph.
+#' @param dist Distance matrix from [nm_distances()].
+#' @param targets Starting nodes (in pharmacology, the drug targets).
+#' @param sources Destination nodes (in pharmacology, the disease genes).
+#' @param null_model Name of the null model, or an object from
+#'   [nm_null_model()]. Building the model once and reusing it saves time.
+#' @param n_iter Number of random sets.
+#' @param bin_size Minimum nodes per group, when `null_model` is a name.
+#' @param symmetric If `TRUE`, averages both directions.
+#' @param exclude_self If `TRUE`, excludes the pairs of a node with itself. The
+#'   default `FALSE` reproduces NetMedPy; with overlapping sets those zeros
+#'   lower the distance artificially.
+#' @param pseudocount If `TRUE`, the p-value carries the `+1` correction, so
+#'   that it is never exactly 0. `FALSE` reproduces NetMedPy.
+#' @param seed Integer seed. If `NULL` it is drawn from R's generator, so that
+#'   `set.seed()` is enough to reproduce the result. The result does not depend
+#'   on the number of threads.
+#' @param threads Number of threads. See [nm_threads()].
 #'
-#' @return Un objeto `nm_result`.
+#' @return An `nm_result` object.
 #' @references Guney E, Menche J, Vidal M, Barabasi A-L (2016).
 #'   Network-based in silico drug efficacy screening.
 #'   \emph{Nature Communications} 7:10331. \doi{10.1038/ncomms10331}
@@ -131,17 +133,17 @@ nm_proximity <- function(graph, dist, targets, sources,
                          exclude_self = FALSE, pseudocount = TRUE,
                          seed = NULL, threads = nm_threads()) {
   .nm_check_dist(dist)
-  if (n_iter < 1) stop("`n_iter` debe ser 1 o mayor.", call. = FALSE)
+  if (n_iter < 1) stop("`n_iter` must be 1 or greater.", call. = FALSE)
   if (!identical(.nm_names(graph), dist$nodes))
-    stop("`graph` y `dist` no corresponden a la misma red.", call. = FALSE)
+    stop("`graph` and `dist` do not belong to the same network.", call. = FALSE)
   .nm_warn_disconnected(graph)
   ti <- .nm_index(targets, dist$nodes, "targets")
   si <- .nm_index(sources, dist$nodes, "sources")
   n_overlap <- length(intersect(ti, si))
   if (n_overlap > 0 && !exclude_self)
-    warning(n_overlap, " de ", length(ti), " nodos de `targets` estan tambien en ",
-            "`sources`, y aportan una distancia de 0 que reduce la AMSPL. ",
-            "Compruebe el resultado con `exclude_self = TRUE`.", call. = FALSE)
+    warning(n_overlap, " of ", length(ti), " nodes in `targets` are also in ",
+            "`sources`, and contribute a distance of 0 that lowers the AMSPL. ",
+            "Check the result with `exclude_self = TRUE`.", call. = FALSE)
   nm <- .nm_match_null(null_model, dist$nodes, graph, bin_size)
   res <- .nm_null_dist(dist$ptr, as.integer(ti - 1L), as.integer(si - 1L),
                        nm$bucket_of - 1L, .nm_buckets0(nm), as.integer(n_iter),
@@ -154,20 +156,20 @@ nm_proximity <- function(graph, dist, targets, sources,
                   duplicates = res$duplicates, metric = dist$metric))
 }
 
-#' Separacion entre dos conjuntos de nodos
+#' Separation between two node sets
 #'
-#' Compara la distancia media entre los dos conjuntos con la distancia media
-#' dentro de cada uno, segun Menche et al. (2015). Un valor negativo indica
-#' vecindarios solapados, lo que en dos enfermedades sugiere similitud
-#' patobiologica.
+#' Compares the mean distance between the two sets against the mean distance
+#' within each of them, after Menche et al. (2015). A negative value means
+#' overlapping neighbourhoods, which for two diseases suggests shared
+#' pathobiology.
 #'
 #' @inheritParams nm_proximity
-#' @param set_a Primer conjunto de nodos.
-#' @param set_b Segundo conjunto de nodos.
-#' @param significance Si es `FALSE`, devuelve solo el valor observado y no
-#'   ejecuta el modelo nulo.
+#' @param set_a First node set.
+#' @param set_b Second node set.
+#' @param significance If `FALSE`, returns only the observed value and does not
+#'   run the null model.
 #'
-#' @return Un objeto `nm_result`, o un numero si `significance = FALSE`.
+#' @return An `nm_result` object, or a number when `significance = FALSE`.
 #' @references Menche J, Sharma A, Kitsak M, et al. (2015). Uncovering
 #'   disease-disease relationships through the incomplete human interactome.
 #'   \emph{Science} 347:1257601. \doi{10.1126/science.1257601}
@@ -186,15 +188,15 @@ nm_separation <- function(graph, dist, set_a, set_b, significance = TRUE,
                           threads = nm_threads()) {
   .nm_check_dist(dist)
   if (!identical(.nm_names(graph), dist$nodes))
-    stop("`graph` y `dist` no corresponden a la misma red.", call. = FALSE)
+    stop("`graph` and `dist` do not belong to the same network.", call. = FALSE)
   .nm_warn_disconnected(graph)
   ai <- .nm_index(set_a, dist$nodes, "set_a")
   bi <- .nm_index(set_b, dist$nodes, "set_b")
   if (length(ai) < 2 || length(bi) < 2)
-    stop("La separacion necesita al menos 2 nodos en cada conjunto.", call. = FALSE)
+    stop("Separation needs at least 2 nodes in each set.", call. = FALSE)
   if (!significance)
     return(.nm_separation(dist$ptr, as.integer(ai - 1L), as.integer(bi - 1L)))
-  if (n_iter < 1) stop("`n_iter` debe ser 1 o mayor.", call. = FALSE)
+  if (n_iter < 1) stop("`n_iter` must be 1 or greater.", call. = FALSE)
   nm <- .nm_match_null(null_model, dist$nodes, graph, bin_size)
   res <- .nm_null_dist(dist$ptr, as.integer(ai - 1L), as.integer(bi - 1L),
                        nm$bucket_of - 1L, .nm_buckets0(nm), as.integer(n_iter),
@@ -206,13 +208,13 @@ nm_separation <- function(graph, dist, set_a, set_b, significance = TRUE,
                   metric = dist$metric))
 }
 
-#' Longitud media del camino minimo entre dos conjuntos
+#' Average minimum shortest path length between two sets
 #'
-#' Devuelve el valor crudo de AMSPL, sin modelo nulo. Es la cantidad que
-#' [nm_proximity()] contrasta.
+#' Returns the raw AMSPL value, with no null model. It is the quantity that
+#' [nm_proximity()] tests.
 #'
 #' @inheritParams nm_proximity
-#' @return Un numero.
+#' @return A number.
 #' @examples
 #' g <- igraph::make_ring(10)
 #' igraph::V(g)$name <- LETTERS[1:10]

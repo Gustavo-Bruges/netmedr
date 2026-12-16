@@ -2,17 +2,17 @@
 % Please edit documentation in R/distances.R
 \name{nm_threads}
 \alias{nm_threads}
-\title{Numero de hilos que usa netmedr}
+\title{Number of threads netmedr uses}
 \usage{
 nm_threads()
 }
 \value{
-Un entero: el numero de hilos.
+An integer: the number of threads.
 }
 \description{
-Devuelve el valor de la opcion `netmedr.threads`. El valor por defecto es 2,
-el maximo que permiten las comprobaciones de CRAN. En una maquina propia
-conviene subirlo con `options(netmedr.threads = parallel::detectCores())`.
+Returns the value of the `netmedr.threads` option. The default is 2, the most
+the CRAN checks allow. On your own machine it is worth raising it with
+`options(netmedr.threads = parallel::detectCores())`.
 }
 \examples{
 nm_threads()

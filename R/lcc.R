@@ -1,13 +1,13 @@
-#' Mayor componente conexa inducida por un conjunto de nodos
+#' Largest connected component induced by a node set
 #'
-#' Extrae el subgrafo que forman los nodos indicados y devuelve su mayor
-#' componente conexa, es decir el modulo de enfermedad en el sentido de
+#' Extracts the subgraph spanned by the given nodes and returns its largest
+#' connected component, that is the disease module in the sense of
 #' Menche et al. (2015).
 #'
-#' @param graph Un grafo de igraph.
-#' @param nodes Nombres de los nodos del conjunto.
+#' @param graph An igraph graph.
+#' @param nodes Names of the nodes in the set.
 #'
-#' @return Un grafo de igraph.
+#' @return An igraph graph.
 #' @examples
 #' g <- igraph::make_ring(10)
 #' igraph::V(g)$name <- LETTERS[1:10]
@@ -19,23 +19,23 @@ nm_lcc <- function(graph, nodes) {
   nm_largest_component(sub)
 }
 
-#' Significancia del tamano de la mayor componente conexa
+#' Significance of the largest connected component size
 #'
-#' Contrasta el tamano observado de la mayor componente conexa inducida por un
-#' conjunto de nodos con el de conjuntos aleatorios del mismo tamano y la misma
-#' distribucion de grados. Un valor de z alto indica que los nodos se agrupan en
-#' una region concreta de la red, condicion que suele exigirse antes de
-#' interpretar la proximidad.
+#' Compares the observed size of the largest connected component induced by a
+#' node set against random sets of the same size and the same degree
+#' distribution. A high z score means the nodes cluster in one region of the
+#' network, a condition usually required before proximity is interpreted.
 #'
 #' @inheritParams nm_lcc
-#' @param null_model Nombre del modelo nulo o un objeto de [nm_null_model()].
-#' @param n_iter Numero de conjuntos aleatorios.
-#' @param bin_size Nodos minimos por grupo, si `null_model` es un nombre.
-#' @param pseudocount Si es `TRUE`, el valor p lleva la correccion `+1`.
-#' @param seed Semilla entera; si es `NULL` se toma del generador de R.
-#' @param threads Numero de hilos. Vea [nm_threads()].
+#' @param null_model Name of the null model, or an object from
+#'   [nm_null_model()].
+#' @param n_iter Number of random sets.
+#' @param bin_size Minimum nodes per bin, when `null_model` is a name.
+#' @param pseudocount If `TRUE`, the p-value carries the `+1` correction.
+#' @param seed Integer seed; if `NULL` it is drawn from R's generator.
+#' @param threads Number of threads. See [nm_threads()].
 #'
-#' @return Un objeto `nm_result`. El valor p es de cola superior.
+#' @return An `nm_result` object. The p-value is upper-tailed.
 #' @examples
 #' set.seed(1)
 #' g <- igraph::sample_gnp(300, 0.03)
@@ -47,7 +47,7 @@ nm_lcc_significance <- function(graph, nodes, null_model = "degree_binning",
                                 n_iter = 1000, bin_size = 100,
                                 pseudocount = TRUE, seed = NULL,
                                 threads = nm_threads()) {
-  if (n_iter < 1) stop("`n_iter` debe ser 1 o mayor.", call. = FALSE)
+  if (n_iter < 1) stop("`n_iter` must be 1 or greater.", call. = FALSE)
   all_nodes <- .nm_names(graph)
   idx <- .nm_index(nodes, all_nodes, "nodes")
   csr <- .nm_csr(graph, weighted = FALSE)

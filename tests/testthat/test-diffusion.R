@@ -1,7 +1,7 @@
-# Implementaciones densas de referencia, escritas solo con R y algebra lineal
-# directa, para contrastar los nucleos iterativos y espectrales de C++.
-# Reproducen las formulas de NetMedPy: inversa densa para el paseo aleatorio y
-# exponencial de matriz para la comunicabilidad.
+# Dense reference implementations, written in plain R with direct linear
+# algebra, to check the iterative and spectral C++ kernels against. They
+# reproduce the NetMedPy formulas: a dense inverse for the random walk and a
+# matrix exponential for communicability.
 
 dense_adj <- function(g, weighted = FALSE) {
   n <- igraph::vcount(g)
@@ -42,7 +42,7 @@ diffusion_graph <- function(n = 60, p = 0.12, seed = 77) {
   nm_largest_component(g)
 }
 
-test_that("el paseo aleatorio coincide con la inversa densa", {
+test_that("the random walk agrees with the dense inverse", {
   g <- diffusion_graph()
   a <- dense_adj(g)
   d <- nm_distances(g, "random_walk", tol = 1e-12, threads = 1)
@@ -50,7 +50,7 @@ test_that("el paseo aleatorio coincide con la inversa densa", {
   expect_identical(d$metric, "random_walk")
 })
 
-test_that("la probabilidad de reinicio cambia el resultado y se respeta", {
+test_that("the restart probability changes the result and is honoured", {
   g <- diffusion_graph()
   a <- dense_adj(g)
   for (cc in c(0.1, 0.5)) {
@@ -60,11 +60,11 @@ test_that("la probabilidad de reinicio cambia el resultado y se respeta", {
   d1 <- nm_distances(g, "random_walk", restart = 0.1, tol = 1e-12, threads = 1)
   d2 <- nm_distances(g, "random_walk", restart = 0.5, tol = 1e-12, threads = 1)
   expect_false(isTRUE(all.equal(as.matrix(d1), as.matrix(d2), tolerance = 1e-3)))
-  expect_error(nm_distances(g, "random_walk", restart = 0, threads = 1), "entre 0 y 1")
-  expect_error(nm_distances(g, "random_walk", restart = 1, threads = 1), "entre 0 y 1")
+  expect_error(nm_distances(g, "random_walk", restart = 0, threads = 1), "between 0 and 1")
+  expect_error(nm_distances(g, "random_walk", restart = 1, threads = 1), "between 0 and 1")
 })
 
-test_that("el paseo aleatorio sesgado coincide con la referencia densa", {
+test_that("the biased random walk agrees with the dense reference", {
   g <- diffusion_graph()
   a <- dense_adj(g)
   m <- ref_rwr(a)
@@ -75,16 +75,16 @@ test_that("el paseo aleatorio sesgado coincide con la referencia densa", {
   expect_identical(d$metric, "biased_random_walk")
 })
 
-test_that("la comunicabilidad coincide con la exponencial de matriz", {
+test_that("communicability agrees with the matrix exponential", {
   g <- diffusion_graph()
   a <- dense_adj(g)
   d <- nm_distances(g, "communicability", threads = 1)
   expect_equal(as.matrix(d), to_distance(ref_expm(a)), tolerance = 1e-4)
-  # Con 60 nodos se diagonaliza entera, asi que el desarrollo no se trunca.
+  # With 60 nodes the matrix is diagonalised in full, so nothing is truncated.
   expect_equal(d$info$n_eigen_available, igraph::vcount(g))
 })
 
-test_that("la comunicabilidad normalizada coincide con su referencia", {
+test_that("normalized communicability agrees with its reference", {
   g <- diffusion_graph()
   a <- dense_adj(g)
   s <- 1 / sqrt(igraph::degree(g))
@@ -94,9 +94,9 @@ test_that("la comunicabilidad normalizada coincide con su referencia", {
   expect_equal(as.matrix(d), to_distance(ref_expm(norm_a)), tolerance = 1e-4)
 })
 
-test_that("la via espectral y la densa concuerdan en la misma red", {
-  # Con separacion espectral amplia bastan unos pocos autovalores, de modo que
-  # truncar el desarrollo da el mismo resultado que diagonalizar entero.
+test_that("the spectral and the dense paths agree on the same network", {
+  # With a wide spectral gap a few eigenvalues suffice, so truncating the
+  # expansion gives the same result as diagonalising in full.
   set.seed(91)
   hub <- igraph::make_star(150, mode = "undirected")
   extra <- igraph::sample_gnp(150, 0.03)
@@ -111,17 +111,17 @@ test_that("la via espectral y la densa concuerdan en la misma red", {
   expect_equal(densa, espectral, tolerance = 1e-4)
 })
 
-test_that("se avisa de que la comunicabilidad degenera a rango 1", {
-  # Una estrella grande tiene una separacion espectral enorme, igual que un
-  # interactoma dominado por nodos muy conectados.
+test_that("a warning is raised when communicability degenerates to rank 1", {
+  # A large star has an enormous spectral gap, just like an interactome
+  # dominated by highly connected nodes.
   g <- igraph::make_star(4000, mode = "undirected")
   igraph::V(g)$name <- paste0("n", seq_len(4000))
   expect_warning(d <- nm_distances(g, "communicability", threads = 1),
-                 "rango 1")
+                 "rank 1")
   expect_equal(d$info$n_eigen_used, 1L)
 })
 
-test_that("todas las metricas dan distancias en el intervalo cero a uno", {
+test_that("every metric gives distances in the zero to one interval", {
   g <- diffusion_graph()
   for (mt in c("random_walk", "biased_random_walk", "communicability",
                "communicability_normalized")) {
@@ -133,7 +133,7 @@ test_that("todas las metricas dan distancias en el intervalo cero a uno", {
   }
 })
 
-test_that("las metricas de difusion funcionan con proximidad y cribado", {
+test_that("the diffusion metrics work with proximity and screening", {
   g <- diffusion_graph()
   nodes <- igraph::V(g)$name
   for (mt in c("random_walk", "communicability_normalized")) {
@@ -145,7 +145,7 @@ test_that("las metricas de difusion funcionan con proximidad y cribado", {
   }
 })
 
-test_that("el resultado no depende del numero de hilos", {
+test_that("the result does not depend on the number of threads", {
   g <- diffusion_graph(120, 0.08, seed = 5)
   for (mt in c("random_walk", "communicability_normalized")) {
     a <- as.matrix(nm_distances(g, mt, tol = 1e-12, threads = 1))
@@ -154,25 +154,25 @@ test_that("el resultado no depende del numero de hilos", {
   }
 })
 
-test_that("se rechazan las redes dirigidas y se avisa de los pesos", {
+test_that("directed networks are rejected and weights raise a warning", {
   g <- igraph::make_ring(10, directed = TRUE)
   igraph::V(g)$name <- LETTERS[1:10]
-  expect_error(nm_distances(g, "random_walk", threads = 1), "no dirigidas")
+  expect_error(nm_distances(g, "random_walk", threads = 1), "undirected")
   gw <- igraph::make_ring(10)
   igraph::V(gw)$name <- LETTERS[1:10]
   igraph::E(gw)$weight <- 2
   expect_warning(nm_distances(gw, "random_walk", weighted = TRUE, threads = 1),
-                 "afinidad")
+                 "affinity")
 })
 
-test_that("se avisa cuando el paseo aleatorio no converge", {
+test_that("a warning is raised when the random walk does not converge", {
   g <- diffusion_graph()
   w <- testthat::capture_warnings(
     nm_distances(g, "random_walk", tol = 1e-30, max_iter = 3, threads = 1))
-  expect_match(w, "no alcanzaron la tolerancia", all = FALSE)
+  expect_match(w, "did not reach the tolerance", all = FALSE)
 })
 
-test_that("una red inconexa manda los pares inalcanzables a la distancia maxima", {
+test_that("a disconnected network sends unreachable pairs to the maximum distance", {
   g <- igraph::disjoint_union(igraph::sample_gnp(30, 0.2),
                               igraph::sample_gnp(30, 0.2))
   igraph::V(g)$name <- paste0("n", seq_len(60))

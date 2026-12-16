@@ -2,23 +2,23 @@
 % Please edit documentation in R/nulls.R
 \name{nm_null_custom}
 \alias{nm_null_custom}
-\title{Modelo nulo definido por el usuario}
+\title{User-defined null model}
 \usage{
 nm_null_custom(candidates, graph)
 }
 \arguments{
-\item{candidates}{Lista con nombre: cada elemento es un vector de nombres de
-nodo admisibles para el nodo que da nombre al elemento.}
+\item{candidates}{Named list: each element is a vector of node names
+admissible for the node that names the element.}
 
-\item{graph}{Un grafo de igraph, para validar los nombres.}
+\item{graph}{An igraph graph, used to validate the names.}
 }
 \value{
-Un objeto de clase `nm_null`.
+An object of class `nm_null`.
 }
 \description{
-Para cada nodo se indica la lista de nodos por los que puede sustituirse.
-Sirve, por ejemplo, para restringir el muestreo a proteinas con un numero
-comparable de publicaciones, y asi controlar el sesgo de estudio.
+For each node, the list of nodes it may be replaced by. Useful, for instance,
+to restrict sampling to proteins with a comparable number of publications,
+and so control for study bias.
 }
 \examples{
 g <- igraph::make_ring(6)

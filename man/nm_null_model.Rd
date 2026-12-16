@@ -2,7 +2,7 @@
 % Please edit documentation in R/nulls.R
 \name{nm_null_model}
 \alias{nm_null_model}
-\title{Modelos nulos por grado}
+\title{Degree-preserving null models}
 \usage{
 nm_null_model(
   graph,
@@ -11,39 +11,38 @@ nm_null_model(
 )
 }
 \arguments{
-\item{graph}{Un grafo de igraph.}
+\item{graph}{An igraph graph.}
 
-\item{model}{Nombre del modelo nulo.}
+\item{model}{Name of the null model.}
 
-\item{bin_size}{Numero minimo de nodos por grupo en los modelos con
-agrupamiento.}
+\item{bin_size}{Minimum number of nodes per group in the binning models.}
 }
 \value{
-Un objeto de clase `nm_null`.
+An object of class `nm_null`.
 }
 \description{
-Construye los grupos de nodos intercambiables que usan [nm_proximity()],
-[nm_separation()], [nm_lcc_significance()] y [nm_screening()]. Cada nodo del
-conjunto observado se sustituye por otro de su mismo grupo, de modo que la
-muestra aleatoria conserva la distribucion de grados.
+Builds the groups of interchangeable nodes used by [nm_proximity()],
+[nm_separation()], [nm_lcc_significance()] and [nm_screening()]. Each node of
+the observed set is replaced by another node from its own group, so that the
+random sample keeps the degree distribution.
 }
 \details{
-Modelos disponibles:
+Available models:
 \describe{
-  \item{`degree_match`}{Grado exacto. Es el mas estricto, pero en redes con
-    nodos muy conectados un grado puede tener un solo nodo, que entonces se
-    sustituye por si mismo.}
-  \item{`degree_binning`}{Agrupa grados contiguos hasta reunir al menos
-    `bin_size` nodos. Es el modelo recomendado para interactomas.}
-  \item{`strength_binning`}{Como el anterior, pero sobre la fuerza (suma de
-    pesos) en vez del grado. Requiere un atributo de arista `weight`.}
-  \item{`uniform`}{Todos los nodos en un solo grupo, sin control de grado.}
+  \item{`degree_match`}{Exact degree. The strictest one, but in networks with
+    highly connected nodes a degree may hold a single node, which is then
+    replaced by itself.}
+  \item{`degree_binning`}{Groups consecutive degrees until at least
+    `bin_size` nodes are gathered. The recommended model for interactomes.}
+  \item{`strength_binning`}{As above, but on strength (sum of weights)
+    instead of degree. Requires a `weight` edge attribute.}
+  \item{`uniform`}{All nodes in a single group, with no degree control.}
 }
 
-A diferencia de NetMedPy, los grupos se construyen asignando nodos
-directamente a su grupo, no mediante un diccionario de grado a grupo. Eso
-evita el desajuste por el que un nodo cuyo grado cierra un intervalo se
-muestrea del intervalo siguiente.
+Unlike NetMedPy, the groups are built by assigning nodes directly to their
+group, not through a degree-to-group dictionary. That avoids the off-by-one
+by which a node whose degree closes an interval is sampled from the next
+interval up.
 }
 \examples{
 g <- igraph::sample_gnp(200, 0.05)

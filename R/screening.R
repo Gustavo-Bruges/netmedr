@@ -1,40 +1,40 @@
-#' Cribado de muchos pares de conjuntos
+#' Screening of many set pairs
 #'
-#' Calcula la proximidad o la separacion entre cada par formado por un elemento
-#' de `targets` y uno de `sources`, y corrige los valores p por comparaciones
-#' multiples. Es la funcion pensada para el cribado masivo: miles de pares de
-#' farmaco y enfermedad sobre una matriz de distancias calculada una sola vez.
+#' Computes proximity or separation between every pair formed by one element of
+#' `targets` and one of `sources`, and corrects the p-values for multiple
+#' comparisons. This is the function meant for large-scale screening: thousands
+#' of drug-disease pairs over a distance matrix computed once.
 #'
-#' La correccion por comparaciones multiples no aparece en NetMedPy, que
-#' devuelve los valores p sin ajustar. Con cientos o miles de pares, ese ajuste
-#' cambia que resultados se consideran significativos.
+#' The multiple-comparison correction is absent from NetMedPy, which returns
+#' unadjusted p-values. With hundreds or thousands of pairs, that adjustment
+#' changes which results count as significant.
 #'
-#' @param graph Un grafo de igraph.
-#' @param dist Matriz de distancias de [nm_distances()].
-#' @param targets Lista con nombre de conjuntos de nodos (por ejemplo, dianas de
-#'   cada farmaco).
-#' @param sources Lista con nombre de conjuntos de nodos (por ejemplo, genes de
-#'   cada enfermedad).
-#' @param score `"proximity"` o `"separation"`.
-#' @param null_model Nombre del modelo nulo o un objeto de [nm_null_model()]. Se
-#'   construye una sola vez y se reutiliza en todos los pares.
-#' @param n_iter Numero de conjuntos aleatorios por par.
-#' @param bin_size Nodos minimos por grupo, si `null_model` es un nombre.
-#' @param symmetric Si es `TRUE`, promedia las dos direcciones de la proximidad.
-#' @param exclude_self Si es `TRUE`, excluye los pares de un nodo consigo mismo.
-#' @param pseudocount Si es `TRUE`, el valor p lleva la correccion `+1`.
-#' @param p_adjust Metodo de [stats::p.adjust()]; `"none"` lo desactiva.
-#' @param seed Semilla entera; si es `NULL` se toma del generador de R. Cada par
-#'   recibe una semilla derivada de ella, de modo que el resultado no depende
-#'   del orden ni del numero de hilos.
-#' @param threads Numero de hilos. Vea [nm_threads()].
-#' @param verbose Si es `TRUE`, muestra el avance.
+#' @param graph An igraph graph.
+#' @param dist Distance matrix from [nm_distances()].
+#' @param targets Named list of node sets (for instance, the targets of each
+#'   drug).
+#' @param sources Named list of node sets (for instance, the genes of each
+#'   disease).
+#' @param score `"proximity"` or `"separation"`.
+#' @param null_model Name of the null model, or an object from
+#'   [nm_null_model()]. It is built once and reused across every pair.
+#' @param n_iter Number of random sets per pair.
+#' @param bin_size Minimum nodes per group, when `null_model` is a name.
+#' @param symmetric If `TRUE`, averages both directions of proximity.
+#' @param exclude_self If `TRUE`, excludes the pairs of a node with itself.
+#' @param pseudocount If `TRUE`, the p-value carries the `+1` correction.
+#' @param p_adjust Method from [stats::p.adjust()]; `"none"` disables it.
+#' @param seed Integer seed; if `NULL` it is drawn from R's generator. Each pair
+#'   gets a seed derived from it, so the result depends on neither the order nor
+#'   the number of threads.
+#' @param threads Number of threads. See [nm_threads()].
+#' @param verbose If `TRUE`, reports progress.
 #'
-#' @return Un `data.frame` con una fila por par: nombres, tamanos de conjunto,
-#'   cuantos nodos comparten los dos conjuntos (`n_overlap`), el valor
-#'   observado, la media y la desviacion del nulo, z, los valores p y el valor p
-#'   ajustado. Un `n_overlap` alto con `exclude_self = FALSE` indica que la
-#'   puntuacion la dominan pares a distancia 0.
+#' @return A `data.frame` with one row per pair: names, set sizes, how many
+#'   nodes the two sets share (`n_overlap`), the observed value, the mean and
+#'   standard deviation of the null, z, the p-values and the adjusted p-value. A
+#'   high `n_overlap` with `exclude_self = FALSE` means the score is dominated
+#'   by pairs at distance 0.
 #' @examples
 #' set.seed(1)
 #' g <- igraph::sample_gnp(300, 0.03)
@@ -42,10 +42,10 @@
 #' g <- nm_largest_component(g)
 #' d <- nm_distances(g, threads = 1)
 #' nm_screening(g, d,
-#'              targets = list(f1 = igraph::V(g)$name[1:5],
-#'                             f2 = igraph::V(g)$name[6:10]),
-#'              sources = list(e1 = igraph::V(g)$name[20:40],
-#'                             e2 = igraph::V(g)$name[50:70]),
+#'              targets = list(d1 = igraph::V(g)$name[1:5],
+#'                             d2 = igraph::V(g)$name[6:10]),
+#'              sources = list(s1 = igraph::V(g)$name[20:40],
+#'                             s2 = igraph::V(g)$name[50:70]),
 #'              n_iter = 100, bin_size = 20, threads = 1)
 #' @export
 nm_screening <- function(graph, dist, targets, sources,
@@ -58,11 +58,11 @@ nm_screening <- function(graph, dist, targets, sources,
   score <- match.arg(score)
   .nm_check_dist(dist)
   if (!identical(.nm_names(graph), dist$nodes))
-    stop("`graph` y `dist` no corresponden a la misma red.", call. = FALSE)
+    stop("`graph` and `dist` do not belong to the same network.", call. = FALSE)
   if (!is.list(targets) || is.null(names(targets)))
-    stop("`targets` debe ser una lista con nombres.", call. = FALSE)
+    stop("`targets` must be a named list.", call. = FALSE)
   if (!is.list(sources) || is.null(names(sources)))
-    stop("`sources` debe ser una lista con nombres.", call. = FALSE)
+    stop("`sources` must be a named list.", call. = FALSE)
   .nm_warn_disconnected(graph)
 
   nm <- .nm_match_null(null_model, dist$nodes, graph, bin_size)
@@ -87,7 +87,7 @@ nm_screening <- function(graph, dist, targets, sources,
                              p_value_two_sided = NA_real_)
       next
     }
-    # Semilla propia por par, estable frente al orden y al numero de hilos.
+    # Each pair gets its own seed, stable against ordering and thread count.
     pair_seed <- (seed0 + k * 2654435761) %% 2^52
     res <- .nm_null_dist(dist$ptr, as.integer(a - 1L), as.integer(b - 1L),
                          nm$bucket_of - 1L, .nm_buckets0(nm), as.integer(n_iter),

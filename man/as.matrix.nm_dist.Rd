@@ -2,25 +2,24 @@
 % Please edit documentation in R/distances.R
 \name{as.matrix.nm_dist}
 \alias{as.matrix.nm_dist}
-\title{Extrae la matriz de distancias, entera o por partes}
+\title{Extract the distance matrix, whole or in parts}
 \usage{
 \method{as.matrix}{nm_dist}(x, ..., rows = NULL, cols = NULL)
 }
 \arguments{
-\item{x}{Un objeto `nm_dist`.}
+\item{x}{An `nm_dist` object.}
 
-\item{...}{Sin uso.}
+\item{...}{Unused.}
 
-\item{rows, cols}{Nombres de nodo para extraer solo una submatriz. Con
-`NULL` se devuelve la matriz entera, lo que para una red grande puede
-agotar la memoria: la matriz de R es de tipo double, el doble de grande
-que la copia interna.}
+\item{rows, cols}{Node names, to extract a submatrix only. With `NULL` the
+whole matrix is returned, which on a large network may exhaust memory: an R
+matrix is of type double, twice the size of the internal copy.}
 }
 \value{
-Una matriz numerica con `dimnames`.
+A numeric matrix with `dimnames`.
 }
 \description{
-Extrae la matriz de distancias, entera o por partes
+Extract the distance matrix, whole or in parts
 }
 \examples{
 g <- igraph::make_ring(6)

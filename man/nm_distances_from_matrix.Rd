@@ -2,29 +2,28 @@
 % Please edit documentation in R/distances.R
 \name{nm_distances_from_matrix}
 \alias{nm_distances_from_matrix}
-\title{Matriz de distancias a partir de una matriz cualquiera}
+\title{Distance matrix from an arbitrary matrix}
 \usage{
 nm_distances_from_matrix(m, metric = "custom")
 }
 \arguments{
-\item{m}{Matriz cuadrada con `dimnames`.}
+\item{m}{Square matrix with `dimnames`.}
 
-\item{metric}{Etiqueta descriptiva que se guarda en el objeto.}
+\item{metric}{Descriptive label stored in the object.}
 }
 \value{
-Un objeto de clase `nm_dist`.
+An object of class `nm_dist`.
 }
 \description{
-Permite usar cualquier metrica calculada fuera del paquete (paseo aleatorio,
-comunicabilidad, difusion, similitud de perfiles de expresion). La matriz
-debe ser cuadrada y tener nombres de fila y columna iguales y en el mismo
-orden; se interpreta como distancia, de modo que un valor menor significa
-mayor cercania.
+Lets you use any metric computed outside the package (random walk,
+communicability, diffusion, similarity of expression profiles). The matrix
+must be square and carry row and column names that are equal and in the same
+order; it is read as a distance, so a smaller value means closer.
 }
 \examples{
 g <- igraph::make_ring(6)
 igraph::V(g)$name <- LETTERS[1:6]
 m <- igraph::distances(g)
-d <- nm_distances_from_matrix(m, metric = "saltos")
+d <- nm_distances_from_matrix(m, metric = "hops")
 d
 }

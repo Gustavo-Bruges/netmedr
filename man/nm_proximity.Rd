@@ -2,7 +2,7 @@
 % Please edit documentation in R/scores.R
 \name{nm_proximity}
 \alias{nm_proximity}
-\title{Proximidad entre dos conjuntos de nodos}
+\title{Proximity between two node sets}
 \usage{
 nm_proximity(
   graph,
@@ -20,48 +20,48 @@ nm_proximity(
 )
 }
 \arguments{
-\item{graph}{Un grafo de igraph.}
+\item{graph}{An igraph graph.}
 
-\item{dist}{Matriz de distancias de [nm_distances()].}
+\item{dist}{Distance matrix from [nm_distances()].}
 
-\item{targets}{Nodos de partida (en farmacologia, las dianas del farmaco).}
+\item{targets}{Starting nodes (in pharmacology, the drug targets).}
 
-\item{sources}{Nodos de destino (en farmacologia, los genes de la enfermedad).}
+\item{sources}{Destination nodes (in pharmacology, the disease genes).}
 
-\item{null_model}{Nombre del modelo nulo o un objeto de [nm_null_model()].
-Construir el modelo una sola vez y reutilizarlo ahorra tiempo.}
+\item{null_model}{Name of the null model, or an object from
+[nm_null_model()]. Building the model once and reusing it saves time.}
 
-\item{n_iter}{Numero de conjuntos aleatorios.}
+\item{n_iter}{Number of random sets.}
 
-\item{bin_size}{Nodos minimos por grupo, si `null_model` es un nombre.}
+\item{bin_size}{Minimum nodes per group, when `null_model` is a name.}
 
-\item{symmetric}{Si es `TRUE`, promedia las dos direcciones.}
+\item{symmetric}{If `TRUE`, averages both directions.}
 
-\item{exclude_self}{Si es `TRUE`, excluye los pares de un nodo consigo mismo.
-El valor por defecto `FALSE` reproduce NetMedPy; con conjuntos que se
-solapan, esos ceros reducen artificialmente la distancia.}
+\item{exclude_self}{If `TRUE`, excludes the pairs of a node with itself. The
+default `FALSE` reproduces NetMedPy; with overlapping sets those zeros
+lower the distance artificially.}
 
-\item{pseudocount}{Si es `TRUE`, el valor p lleva la correccion `+1`, de modo
-que nunca vale exactamente 0. Con `FALSE` se reproduce NetMedPy.}
+\item{pseudocount}{If `TRUE`, the p-value carries the `+1` correction, so
+that it is never exactly 0. `FALSE` reproduces NetMedPy.}
 
-\item{seed}{Semilla entera. Si es `NULL`, se toma del generador de R, de modo
-que `set.seed()` basta para reproducir el resultado. El resultado no
-depende del numero de hilos.}
+\item{seed}{Integer seed. If `NULL` it is drawn from R's generator, so that
+`set.seed()` is enough to reproduce the result. The result does not depend
+on the number of threads.}
 
-\item{threads}{Numero de hilos. Vea [nm_threads()].}
+\item{threads}{Number of threads. See [nm_threads()].}
 }
 \value{
-Un objeto `nm_result`.
+An `nm_result` object.
 }
 \description{
-Calcula la longitud media del camino minimo (AMSPL) desde cada nodo de
-`targets` hasta el nodo mas proximo de `sources`, y la contrasta con un
-modelo nulo que conserva el grado. Un valor de z muy negativo indica que los
-dos conjuntos estan mas cerca de lo esperado por azar.
+Computes the average minimum shortest path length (AMSPL) from each node of
+`targets` to the closest node of `sources`, and compares it against a
+degree-preserving null model. A strongly negative z score means the two sets
+are closer than expected by chance.
 }
 \details{
-Sigue a Guney et al. (2016). La version simetrica promedia las dos
-direcciones, util porque la medida original no es simetrica.
+Follows Guney et al. (2016). The symmetric version averages both directions,
+which is useful because the original measure is not symmetric.
 }
 \examples{
 set.seed(1)

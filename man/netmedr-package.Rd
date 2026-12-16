@@ -4,25 +4,34 @@
 \name{netmedr-package}
 \alias{netmedr}
 \alias{netmedr-package}
-\title{netmedr: medicina de redes rapida y reproducible}
+\title{netmedr: fast and reproducible network medicine}
 \description{
-Flujo de trabajo habitual:
+The usual workflow:
 }
 \details{
-1. `g <- nm_largest_component(graph)` para quedarse con la parte conexa.
-2. `d <- nm_distances(g)` calcula una vez todas las distancias.
-3. [nm_lcc_significance()] comprueba que el conjunto de genes se agrupa.
-4. [nm_proximity()] o [nm_separation()] miden y contrastan.
-5. [nm_screening()] repite lo anterior sobre miles de pares.
+1. `g <- nm_largest_component(graph)` to keep the connected part.
+2. `d <- nm_distances(g)` computes every distance once.
+3. [nm_lcc_significance()] checks that the gene set clusters.
+4. [nm_proximity()] or [nm_separation()] measure and test.
+5. [nm_screening()] repeats the above over thousands of pairs.
 
-Suba el numero de hilos con `options(netmedr.threads = parallel::detectCores())`.
+Raise the thread count with
+`options(netmedr.threads = parallel::detectCores())`.
+}
+\seealso{
+Useful links:
+\itemize{
+  \item \url{https://github.com/Gustavo-Bruges/netmedr}
+  \item Report bugs at \url{https://github.com/Gustavo-Bruges/netmedr/issues}
+}
+
 }
 \author{
-\strong{Maintainer}: Gustavo Bruges \email{maintainer@example.org}
+\strong{Maintainer}: Gustavo Bruges \email{gbruges@gmail.com}
 
 Authors:
 \itemize{
-  \item Gustavo Bruges \email{maintainer@example.org}
+  \item Gustavo Bruges \email{gbruges@gmail.com}
 }
 
 }

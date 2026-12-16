@@ -41,11 +41,6 @@ split across cores. A test checks this.
 **Run time of tests and examples.** Every example and test uses small networks
 and a reduced number of iterations. The whole suite takes under ten seconds.
 
-**Documentation language.** The manual pages, messages and vignette are in
-Spanish; the DESCRIPTION, the title and the NEWS headings are in English. The
-intended users are a Spanish-speaking research group. Please let me know if
-this is a problem for acceptance and I will translate the documentation.
-
 **Validation.** The package was checked against the published case study of
 Aldana et al. (2025) on an interactome of 18,642 nodes. The report is in
 `inst/validation/RESULTS.md`. The data are not bundled, because of their size,

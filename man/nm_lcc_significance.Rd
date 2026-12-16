@@ -2,7 +2,7 @@
 % Please edit documentation in R/lcc.R
 \name{nm_lcc_significance}
 \alias{nm_lcc_significance}
-\title{Significancia del tamano de la mayor componente conexa}
+\title{Significance of the largest connected component size}
 \usage{
 nm_lcc_significance(
   graph,
@@ -16,31 +16,31 @@ nm_lcc_significance(
 )
 }
 \arguments{
-\item{graph}{Un grafo de igraph.}
+\item{graph}{An igraph graph.}
 
-\item{nodes}{Nombres de los nodos del conjunto.}
+\item{nodes}{Names of the nodes in the set.}
 
-\item{null_model}{Nombre del modelo nulo o un objeto de [nm_null_model()].}
+\item{null_model}{Name of the null model, or an object from
+[nm_null_model()].}
 
-\item{n_iter}{Numero de conjuntos aleatorios.}
+\item{n_iter}{Number of random sets.}
 
-\item{bin_size}{Nodos minimos por grupo, si `null_model` es un nombre.}
+\item{bin_size}{Minimum nodes per bin, when `null_model` is a name.}
 
-\item{pseudocount}{Si es `TRUE`, el valor p lleva la correccion `+1`.}
+\item{pseudocount}{If `TRUE`, the p-value carries the `+1` correction.}
 
-\item{seed}{Semilla entera; si es `NULL` se toma del generador de R.}
+\item{seed}{Integer seed; if `NULL` it is drawn from R's generator.}
 
-\item{threads}{Numero de hilos. Vea [nm_threads()].}
+\item{threads}{Number of threads. See [nm_threads()].}
 }
 \value{
-Un objeto `nm_result`. El valor p es de cola superior.
+An `nm_result` object. The p-value is upper-tailed.
 }
 \description{
-Contrasta el tamano observado de la mayor componente conexa inducida por un
-conjunto de nodos con el de conjuntos aleatorios del mismo tamano y la misma
-distribucion de grados. Un valor de z alto indica que los nodos se agrupan en
-una region concreta de la red, condicion que suele exigirse antes de
-interpretar la proximidad.
+Compares the observed size of the largest connected component induced by a
+node set against random sets of the same size and the same degree
+distribution. A high z score means the nodes cluster in one region of the
+network, a condition usually required before proximity is interpreted.
 }
 \examples{
 set.seed(1)

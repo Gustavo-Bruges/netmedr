@@ -2,7 +2,7 @@ Package: netmedr
 Type: Package
 Title: Fast and Reproducible Network Medicine Screening
 Version: 0.2.0
-Authors@R: person("Gustavo", "Bruges", email = "maintainer@example.org",
+Authors@R: person("Gustavo", "Bruges", email = "gbruges@gmail.com",
                   role = c("aut", "cre"))
 Description: Quantifies the network localization of a gene set and the
     proximity and separation between gene sets on a biological network, with
@@ -14,6 +14,8 @@ Description: Quantifies the network localization of a gene set and the
     correction, and screening output is adjusted for multiple comparisons.
     Methods follow Guney et al. (2016) <doi:10.1038/ncomms10331> and
     Menche et al. (2015) <doi:10.1126/science.1257601>.
+URL: https://github.com/Gustavo-Bruges/netmedr
+BugReports: https://github.com/Gustavo-Bruges/netmedr/issues
 License: MIT + file LICENSE
 Encoding: UTF-8
 Depends: R (>= 4.0)

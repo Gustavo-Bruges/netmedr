@@ -10,13 +10,22 @@ lo que hace viable el cribado a gran escala en un ordenador de sobremesa.
 
 ## Instalacion
 
+```r
+# install.packages("remotes")
+remotes::install_github("Gustavo-Bruges/netmedr")
+```
+
+Para instalarlo con la vignette incluida:
+
+```r
+remotes::install_github("Gustavo-Bruges/netmedr", build_vignettes = TRUE)
+```
+
+Desde una copia local del codigo:
+
 ```sh
 R CMD INSTALL netmedr
 ```
-
-Antes de publicarlo en GitHub o CRAN hay que rellenar el correo del
-responsable en `DESCRIPTION`, que ahora es un marcador de posicion, y anadir
-los campos `URL` y `BugReports`.
 
 Necesita un compilador de C++ con OpenMP. Sin OpenMP el paquete funciona, pero
 con un solo hilo: compruebelo con `nm_has_openmp()`.

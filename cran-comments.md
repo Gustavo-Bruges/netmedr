@@ -38,6 +38,15 @@ applies.
 own seed from the global one, so a result does not depend on how the work is
 split across cores. A test checks this.
 
+**valgrind and the OpenMP thread pool.** Under valgrind the package reports
+`definitely lost: 0 bytes in 0 blocks`, and the only entry is 384 bytes
+"possibly lost" in one block, allocated by `allocate_dtv` through
+`pthread_create` from `GOMP_parallel`. That is libgomp's thread-local storage
+for its thread pool, which the library keeps alive for the lifetime of the
+process; it is not reachable from the package's own code. The 794 tests pass
+under valgrind and the check reports Status: OK. clang-asan and clang-ubsan
+report nothing.
+
 **Run time of tests and examples.** Every example and test uses small networks
 and a reduced number of iterations. The whole suite takes under ten seconds.
 
